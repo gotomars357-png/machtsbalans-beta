@@ -1,0 +1,43 @@
+[
+  {
+    "id": "moessonstorm",
+    "naam": "Zware moesson over de Binnenzee",
+    "na_dag": 180,
+    "kans_per_dag": 0.0018,
+    "duur": 40,
+    "tekst": "Stormgolven vertragen centrales en visserij. Zeewindparken draaien gewoon door.",
+    "effect": {
+      "productie": { "stroom": 0.75, "visvangst": 0.8 },
+      "uitgezonderd": ["windpark"]
+    }
+  },
+  {
+    "id": "zeestraat_blokkade",
+    "naam": "Opstopping in de Noorderstraat",
+    "na_dag": 350,
+    "kans_per_dag": 0.0014,
+    "duur": 40,
+    "tekst": "Schepen liggen dagenlang voor anker. Handels- en belastinginkomsten dalen.",
+    "effect": { "inkomen_factor": 0.8 }
+  },
+  {
+    "id": "ertstekort",
+    "naam": "Wereldwijd tekort aan eilanderts",
+    "na_dag": 460,
+    "kans_per_dag": 0.0011,
+    "duur": 55,
+    "tekst": "Mijnen draaien op halve kracht; havens en werven vechten om voorraad.",
+    "effect": { "productie": { "erts": 0.6 } }
+  },
+  {
+    "id": "havenkoorts",
+    "type": "pandemie",
+    "naam": "Havenkoorts",
+    "na_dag": 420,
+    "kans_per_dag": 0.0011,
+    "duur": 150,
+    "besmetting": 0.05,
+    "tekst": "Een besmettelijke koorts reist mee op koopvaardijschepen. Ziekenhuizen en quarantaine beperken de schade.",
+    "effect": { "productie_factor": 0.85, "sterfte": 0.0005, "complot": 0.12 }
+  }
+]

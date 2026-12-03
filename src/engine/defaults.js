@@ -22,6 +22,7 @@ export const DEFAULT_FILES = {
   brandhaarden: 'events/brandhaarden.json',
   krant: 'story/krant.json',
   rivalen: 'actors/rivalen.json',
+  doorbraken: 'economy/doorbraken.json',
 };
 
 export const TOEGESTANE_LICENTIES = ['CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0', 'MIT'];
@@ -202,6 +203,7 @@ export const DEFAULT_MODEL = {
     bouwtijd: [0.8, 1.2], tijdens: 0.5, sloop_terug: 0.35, sloop_dagen: 3, sloop_oorlog_afstand: 3,
     sloop_stabiliteit: { woningen: { waarde: -5, dagen: 60 }, maatschappij: { waarde: -2, dagen: 40 } },
   },
+  doorbraak_max: 3,           // maximaal aantal landelijke doorbraken per potje (keuze-identiteit)
 };
 
 export const DEFAULT_REGIMES = {
@@ -514,4 +516,180 @@ export const DEFAULT_DOCTRINES = [
     effecten: { leger_korting: 0.12, stabiliteit: -3 }, ontgrendel: { potjes: 3 }, embleem: 'schild' },
   { id: 'hervormer', naam: 'De Hervormer', tekst: 'Je technologie groeit sneller. Niet iedereen vertrouwt al dat nieuwe: 10% vatbaarder voor complotten.',
     effecten: { tech_groei: 0.000009, complot_gevoeligheid: 0.1 }, ontgrendel: { winst_route: 'aantal_landen' }, embleem: 'kolf' },
+];
+
+// Keuze-upgrades (specialisaties op verbouwstap 1 -> 2): per gebouw-id twee richtingen met elk een duidelijk voordeel
+// en een keerzijde/tegenzet. Een pack mag ze op een gebouw overschrijven met een eigen 'specialisaties'-lijst.
+const SPEC_ENERGIE = [
+  {
+    id: 'gas', naam: 'Gascentrale', icoon: '🔥',
+    kosten_factor: 0.9, bouwtijd_factor: 0.9, effect_bonus: 0.15, verbruik_factor: 1.4, onderhoud_factor: 1.0,
+    voordeel: 'Goedkoper en sneller te verbouwen, +15% extra stroom.',
+    keerzijde: 'Verbruikt 40% meer grondstoffen: kwetsbaar bij tekort of blokkade.',
+  },
+  {
+    id: 'kern', naam: 'Kerncentrale', icoon: '☢',
+    kosten_factor: 1.35, bouwtijd_factor: 1.4, effect_bonus: 0.55, verbruik_factor: 0.35, onderhoud_factor: 1.5,
+    land_effecten: { stabiliteit: -1.5 },
+    voordeel: '+55% extra stroom met 65% minder grondstofverbruik.',
+    keerzijde: 'Duurder, langer in aanbouw, hoger onderhoud en −1,5 stabiliteit.',
+  },
+];
+
+const SPEC_WONEN = [
+  {
+    id: 'hoogbouw', naam: 'Hoogbouw', icoon: '🏢',
+    kosten_factor: 1.0, bouwtijd_factor: 1.0, effect_bonus: 0.45, verbruik_factor: 1.4, onderhoud_factor: 1.1,
+    land_effecten: { stabiliteit: -1.5 },
+    voordeel: '+45% extra woonruimte voor snelle bevolkingsgroei.',
+    keerzijde: 'Verbruikt 40% meer energie en kost −1,5 stabiliteit.',
+  },
+  {
+    id: 'groen', naam: 'Groene wijk', icoon: '🌳',
+    kosten_factor: 1.1, bouwtijd_factor: 1.0, effect_bonus: -0.1, verbruik_factor: 0.75, onderhoud_factor: 1.1,
+    land_effecten: { stabiliteit: 2, weerbaarheid: 1.5 },
+    voordeel: '+2 stabiliteit, +1,5 weerbaarheid en minder stroomverbruik.',
+    keerzijde: '10% minder woningen dan een gewone uitbreiding.',
+  },
+];
+
+const SPEC_OMROEP = [
+  {
+    id: 'onafhankelijk', naam: 'Onafhankelijke pers', icoon: '🔍',
+    kosten_factor: 1.0, bouwtijd_factor: 1.0, effect_bonus: -0.15, verbruik_factor: 1.0, onderhoud_factor: 1.05,
+    land_effecten: { weerbaarheid: 4, complot_gevoeligheid: -0.06 },
+    voordeel: '+4 weerbaarheid en 6% minder vatbaar voor complotten.',
+    keerzijde: '15% minder informatiecontrole voor eigen propaganda.',
+  },
+  {
+    id: 'staatszender', naam: 'Staatszender', icoon: '📢',
+    kosten_factor: 1.05, bouwtijd_factor: 1.0, effect_bonus: 0.35, verbruik_factor: 1.25, onderhoud_factor: 1.2,
+    land_effecten: { moraal: 2, complot_gevoeligheid: 0.08, stabiliteit: -1 },
+    voordeel: '+35% informatiecontrole en +2 strijdbereidheid.',
+    keerzijde: 'Wekt argwaan: +8% complotgevoeligheid en −1 stabiliteit.',
+  },
+];
+
+const SPEC_INDUSTRIE = [
+  {
+    id: 'automatisering', naam: 'Automatisering', icoon: '🤖',
+    kosten_factor: 1.15, bouwtijd_factor: 1.1, effect_bonus: 0.25, verbruik_factor: 1.35, onderhoud_factor: 1.3,
+    land_effecten: { productiviteit: 0.015 },
+    voordeel: '+25% extra kapitaalvoorraad en +1,5% productiviteit.',
+    keerzijde: '+35% grondstof- en stroomverbruik en hoger onderhoud.',
+  },
+  {
+    id: 'circulair', naam: 'Circulaire fabriek', icoon: '♻',
+    kosten_factor: 1.2, bouwtijd_factor: 1.15, effect_bonus: -0.1, verbruik_factor: 0.55, onderhoud_factor: 0.9,
+    land_effecten: { stabiliteit: 1 },
+    voordeel: '45% minder verbruik, lager onderhoud en +1 stabiliteit.',
+    keerzijde: 'Duurder om te verbouwen en 10% minder piekopbrengst.',
+  },
+];
+
+const SPEC_HAVEN = [
+  {
+    id: 'handelsknooppunt', naam: 'Handelsknooppunt', icoon: '🚢',
+    kosten_factor: 1.1, bouwtijd_factor: 1.0, effect_bonus: 0.2, verbruik_factor: 1.2, onderhoud_factor: 1.3,
+    land_effecten: { handel_bonus: 0.12 },
+    voordeel: '+20% havenopbrengst en +12% extra handelsinkomsten.',
+    keerzijde: 'Hoger onderhoud en gevoeliger bij handelsblokkades.',
+  },
+  {
+    id: 'marinehaven', naam: 'Marinehaven', icoon: '⚓',
+    kosten_factor: 1.1, bouwtijd_factor: 1.1, effect_bonus: -0.15, verbruik_factor: 1.1, onderhoud_factor: 1.2,
+    land_effecten: { leger_korting: 0.05, moraal: 2 },
+    voordeel: '5% goedkoper leger en +2 strijdbereidheid.',
+    keerzijde: '15% minder haven- en handelsopbrengst.',
+  },
+];
+
+const SPEC_LANDBOUW = [
+  {
+    id: 'intensief', naam: 'Intensieve teelt', icoon: '🚜',
+    kosten_factor: 1.0, bouwtijd_factor: 0.95, effect_bonus: 0.4, verbruik_factor: 1.5, onderhoud_factor: 1.15,
+    land_effecten: { stabiliteit: -0.8 },
+    voordeel: '+40% extra voedselproductie voor snelle groei.',
+    keerzijde: '+50% energieverbruik en −0,8 stabiliteit.',
+  },
+  {
+    id: 'kringloop', naam: 'Kringlooplandbouw', icoon: '🌱',
+    kosten_factor: 1.1, bouwtijd_factor: 1.05, effect_bonus: 0.05, verbruik_factor: 0.5, onderhoud_factor: 0.9,
+    land_effecten: { stabiliteit: 1.2 },
+    voordeel: 'Half zoveel energieverbruik en +1,2 stabiliteit.',
+    keerzijde: 'Minder piekopbrengst dan intensieve teelt.',
+  },
+];
+
+const SPEC_OLIE = [
+  {
+    id: 'raffinaderij', naam: 'Raffinaderij', icoon: '🔥',
+    kosten_factor: 0.95, bouwtijd_factor: 0.95, effect_bonus: 0.2, verbruik_factor: 1.35, onderhoud_factor: 1.05,
+    voordeel: 'Sneller te verbouwen en +20% extra olieopbrengst.',
+    keerzijde: 'Verbruikt 35% meer staal: kwetsbaar bij schaarste.',
+  },
+  {
+    id: 'diepboring', naam: 'Diepboring', icoon: '⚙',
+    kosten_factor: 1.3, bouwtijd_factor: 1.35, effect_bonus: 0.5, verbruik_factor: 0.45, onderhoud_factor: 1.45,
+    land_effecten: { stabiliteit: -1.5 },
+    voordeel: '+50% extra olie met 55% minder staalverbruik.',
+    keerzijde: 'Duurder, langer in aanbouw, hoger onderhoud en −1,5 stabiliteit.',
+  },
+];
+
+export const DEFAULT_SPECIALISATIES = {
+  centrale: SPEC_ENERGIE,
+  olieveld: SPEC_OLIE,
+  woonwijk: SPEC_WONEN,
+  omroep: SPEC_OMROEP,
+  industrie: SPEC_INDUSTRIE,
+  zware_industrie: SPEC_INDUSTRIE,
+  haven: SPEC_HAVEN,
+  boerderij: SPEC_LANDBOUW,
+  landbouw: SPEC_LANDBOUW,
+};
+
+// 5 landelijke doorbraken (maximaal 3 per potje). Kosten gebruiken @-rollen zodat elk pack ze kan inladen.
+export const DEFAULT_DOORBRAKEN = [
+  {
+    id: 'slim_stroomnet', naam: 'Slim stroomnet', icoon: '⚡', pijler: 'Economie', dagen: 25, vanaf_dag: 30,
+    kosten: { '@geld': 220, '@grondstof': 35 },
+    kort: '18% minder energieverlies en +4% productiviteit.',
+    voordeel: '18% minder energieverbruik van je economie en +4% productiviteit.',
+    keerzijde: 'Digitaal netwerk: +25% gevoeliger voor cyberaanvallen (bouw een cybercentrum als tegenzet).',
+    effecten: { energie_korting: 0.18, productiviteit: 0.04, cyber_kwetsbaarheid: 0.25 },
+  },
+  {
+    id: 'satelliet_tv', naam: 'Satelliet-tv & wereldzender', icoon: '🛰', pijler: 'Media & invloed', dagen: 30,
+    vereist_gebouw: 'omroep',
+    kosten: { '@geld': 260, '@tech': 8 },
+    kort: 'Media-acties in het buitenland zijn 30% sterker.',
+    voordeel: '+10 informatiecontrole en +30% sterkere media-invloed en nepnieuws bij andere landen.',
+    keerzijde: 'Wekt argwaan thuis: +12% gevoeliger voor complotten.',
+    effecten: { informatiecontrole: 10, media_kracht: 0.3, complot_gevoeligheid: 0.12 },
+  },
+  {
+    id: 'slimme_havens', naam: 'Geautomatiseerde havens', icoon: '⚓', pijler: 'Handel & bouw', dagen: 30, vanaf_dag: 60,
+    kosten: { '@geld': 280, '@grondstof': 40, '@tech': 6 },
+    kort: '+22% handelsinkomsten en 10% goedkoper bouwen.',
+    voordeel: '+22% inkomsten uit handel en 10% korting op bouwen en verbouwen.',
+    keerzijde: 'Open economie: leger 6% duurder en +8% vatbaarder voor geruchten.',
+    effecten: { handel_bonus: 0.22, bouw_korting: 0.1, leger_korting: -0.06, complot_gevoeligheid: 0.08 },
+  },
+  {
+    id: 'deepfake_filter', naam: 'Deepfake- & cyberfilter', icoon: '🛡', pijler: 'Weerbaarheid', dagen: 28, vanaf_dag: 60,
+    kosten: { '@geld': 250, '@tech': 10 },
+    kort: 'Sterke weerbaarheid tegen nepnieuws, complotten en cyber.',
+    voordeel: '+8 weerbaarheid, +1,5 cyberverdediging en 20% minder vatbaar voor complotten.',
+    keerzijde: 'Strenge controle remt de vrije groei iets: −2% productiviteit en −5% handel.',
+    effecten: { weerbaarheid: 8, cyberverdediging: 1.5, complot_gevoeligheid: -0.2, productiviteit: -0.02, handel_bonus: -0.05 },
+  },
+  {
+    id: 'luchtafweer', naam: 'Geïntegreerde luchtafweer', icoon: '🎯', pijler: 'Leger & afschrikking', dagen: 32, vanaf_dag: 90,
+    kosten: { '@geld': 300, '@grondstof': 45, '@tech': 8 },
+    kort: 'Vliegende eenheden doen 35% minder schade; leger sterker en goedkoper.',
+    voordeel: 'Vijandelijke drones doen 35% minder schade, +6 strijdbereidheid en 12% goedkoper leger.',
+    keerzijde: 'Militaire nadruk kost vertrouwen en handel: −2,5 stabiliteit en −6% handel.',
+    effecten: { luchtafweer: 0.35, moraal: 6, leger_korting: 0.12, stabiliteit: -2.5, handel_bonus: -0.06 },
+  },
 ];

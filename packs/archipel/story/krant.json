@@ -1,0 +1,80 @@
+{
+  "naam": "De Archipel Bode",
+  "koppen": {
+    "start": {
+      "goed": ["Nieuwe koers in {speler}: zeilen gehesen", "{spelerblok} kijkt uit over de Binnenzee"],
+      "slecht": [],
+      "sub": ["De onbewoonde eilanden liggen nog voor het oprapen", "Reders in {speler} wachten op de eerste havenplannen", "{rivaal} van {rivaalland} loert op de zeestraten"]
+    },
+    "aansluiting": {
+      "goed": ["{land} hijsen de vlag van {spelerblok}", "Nieuw eiland in {spelerblok}: {land} sluit aan"],
+      "slecht": [],
+      "sub": ["Koopvaarders varen nu zonder tol tussen de havens", "Rivaliserende blokken reageren geprikkeld"]
+    },
+    "afvallig": {
+      "goed": [],
+      "slecht": ["{land} keert {spelerblok} de rug toe", "Breuk op zee: {land} verlaat {spelerblok}"],
+      "sub": ["Handelaren vrezen hogere havengelden", "Diplomaten in {speler} spreken van een tegenslag"]
+    },
+    "aandeel": {
+      "goed": ["{spelerblok} draagt nu {aandeel} van de eilandeneconomie", "Havens van {spelerblok} op volle toeren ({aandeel})"],
+      "slecht": [],
+      "sub": ["Vrachtschepen liggen in dubbele rijen aan de kade", "De andere blokken voelen de druk toenemen"]
+    },
+    "bijna": {
+      "goed": ["Heerschappij over De Archipel binnen bereik voor {spelerblok}", "Nog even en {spelerblok} bepaalt de koers op zee"],
+      "slecht": ["{blok} nadert de overmacht op zee", "Zorgen in {speler}: {blok} staat op winst"],
+      "sub": ["De komende maanden op de zeestraten zijn beslissend", "Elke kolonie en elk contract telt nu dubbel"]
+    },
+    "fase": {
+      "goed": ["Nieuw tijdperk in De Archipel: {fase}", "De wind draait: fase {fase} is begonnen"],
+      "slecht": [],
+      "sub": ["Nieuwe schepen en routes komen binnen bereik", "Alle blokken verleggen hun koers"]
+    },
+    "oorlog": {
+      "goed": [],
+      "slecht": ["Vlootalarm: {speler} in oorlog", "Oorlog op de zeestraten voor {spelerblok}"],
+      "sub": ["Fregatten en kruisers kiezen het ruime sop", "De vrije handel op de Binnenzee stokt"]
+    },
+    "vrede": {
+      "goed": ["Vrede keert terug over De Archipel", "Vredesakkoord getekend: zeestraten weer open"],
+      "slecht": [],
+      "sub": ["Koopvaardijschepen hijsen de zeilen weer", "De wederopbouw van de havens begint"]
+    },
+    "haard_opgelost": {
+      "goed": ["Rust terug op de kade: {haard} opgelost", "Bestuur van {speler} grijpt tijdig in"],
+      "slecht": [],
+      "sub": ["De kranen en sluizen draaien weer op schema", "Eilandbewoners halen opgelucht adem"]
+    },
+    "haard_uitgebarsten": {
+      "goed": [],
+      "slecht": ["Crisis loopt uit de hand: {haard} in {speler}", "Te laat: onrust legt de kade stil"],
+      "sub": ["Schepen wijken uit naar andere havens", "Herstel kost weken en vertrouwen"]
+    },
+    "verkiezing": {
+      "goed": ["Verkiezingen gewonnen: kiezers steunen koers van {speler}", "Nieuw mandaat voor het bestuur van {speler}"],
+      "slecht": [],
+      "sub": ["De opkomst op de eilanden was hoog", "De oppositie belooft scherp toezicht"]
+    },
+    "hervorming": {
+      "goed": ["Staatshervorming: {speler} kiest een nieuwe bestuursvorm", "Nieuwe koers voor het bestuur van {speler}"],
+      "slecht": [],
+      "sub": ["Niet elke havenstad is blij met de ommezwaai", "Handelspartners vragen om duidelijkheid"]
+    },
+    "kolonie": {
+      "goed": ["Nieuwe kolonie gesticht: {speler} plant zijn vlag op een eiland", "Kolonisten uit {speler} bouwen eerste steiger"],
+      "slecht": [],
+      "sub": ["Het nieuwe eiland biedt kostbare bouwruimte", "Een nieuwe haven vergroot het bereik op zee"]
+    },
+    "einde_winst": {
+      "goed": ["{spelerblok} heerst over De Archipel", "Historische zege voor {speler} op de drie zeeën"],
+      "slecht": [],
+      "sub": ["In elke haven klinken scheepshoorns", "Een nieuw maritiem tijdperk breekt aan"]
+    },
+    "einde_verlies": {
+      "goed": [],
+      "slecht": ["De vlag gestreken: nederlaag voor {speler}", "{spelerblok} verliest de strijd om De Archipel"],
+      "sub": ["De volgende generatie kapiteins staat al klaar", "De lessen van de zee worden vastgelegd"]
+    }
+  }
+}

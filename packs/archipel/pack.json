@@ -1,0 +1,28 @@
+{
+  "id": "archipel",
+  "naam": "De Archipel",
+  "versie": "0.1.0",
+  "auteur": "Go To Mars",
+  "licentie": "CC-BY-4.0",
+  "classificatie": "fictief",
+  "engine_min": "0.1.0",
+  "beschrijving": "Eilandenrijk van handel, havens en nauwe zeestraten. Bouwruimte op je thuiseiland is schaars: wie de kolonies, zeeroutes en handelsposten beheerst, trekt de machtsbalans naar zich toe.",
+  "tijd": {
+    "startjaar": 2032
+  },
+  "bestanden": {
+    "kaart": "map/kaart.json",
+    "resources": "economy/resources.json",
+    "model": "economy/model.json",
+    "schokken": "economy/schokken.json",
+    "gebouwen": "economy/gebouwen.json",
+    "landen": "actors/landen.json",
+    "blokken": "actors/blokken.json",
+    "acties": "actions/acties.json",
+    "verhaal": "story/verhaal.json",
+    "krant": "story/krant.json",
+    "eenheden": "military/eenheden.json",
+    "events": "events/events.json",
+    "brandhaarden": "events/brandhaarden.json"
+  }
+}

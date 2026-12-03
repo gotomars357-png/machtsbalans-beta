@@ -1,0 +1,44 @@
+{
+  "fasen": [
+    {
+      "id": "opbouwen",
+      "naam": "Thuiseiland",
+      "dag": 0,
+      "ontgrendelt": ["haven", "kolonistenschip"],
+      "tekst": "Bouw je thuiseiland op en stuur vroeg een kolonistenschip naar de onbewoonde eilanden in de Binnenzee."
+    },
+    {
+      "id": "versnellen",
+      "naam": "Zeevaart",
+      "dag": 100,
+      "ontgrendelt": ["windpark", "navigatielab", "school", "universiteit", "ziekenhuis", "politie", "rechtbank", "omroep", "media", "leger", "kazerne", "infanterie", "fregat"],
+      "tekst": "Scholen, omroep en fregatten komen vrij. De strijd om de zeestraten en kolonies barst los."
+    },
+    {
+      "id": "invloed",
+      "naam": "Handelsmacht",
+      "dag": 250,
+      "ontgrendelt": ["invloed", "commandanten", "netwerken", "wapenfabriek", "dronebasis", "cybercentrum", "pantser", "artillerie", "drone", "kruiser"],
+      "tekst": "Sluit akkoorden met de zwevende eilanden, koop media in en bescherm je routes met kruisers."
+    },
+    {
+      "id": "beslissen",
+      "naam": "Heerschappij",
+      "dag": 480,
+      "ontgrendelt": ["escalatie"],
+      "tekst": "De escalatieladder is open: blokkades, cyber, ultimatums en vlootoorlog beslissen over De Archipel."
+    }
+  ],
+  "doelen": [
+    { "id": "haven2", "tekst": "Bouw een tweede Handelshaven", "type": "gebouw", "gebouw": "haven", "min": 2 },
+    { "id": "kolonie1", "tekst": "Sticht een kolonie op een eiland", "type": "kolonies", "min": 1 },
+    { "id": "omroep", "tekst": "Bouw een Eilandomroep", "type": "gebouw", "gebouw": "omroep", "min": 1 },
+    { "id": "blok4", "tekst": "Breng je blok op vier eilanden", "type": "blok_leden", "min": 4 }
+  ],
+  "overwinning": [
+    { "type": "aandeel_productie", "naam": "Maritiem overwicht", "drempel": 0.51, "duur_dagen": 40, "min_dag": 620 },
+    { "type": "aantal_landen", "naam": "Eilandenverbond", "drempel": 5, "min_dag": 780 },
+    { "type": "tech_factor", "naam": "Voorsprong op zee", "drempel": 2.9, "min_dag": 680 }
+  ],
+  "dag_limiet": 2400
+}

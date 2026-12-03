@@ -1,8 +1,13 @@
-// Verbouwen en slopen in het contextpaneel (C15c). Alleen HTML-tekst: de knoppen geven via main.js de orders
-// {type:'verbouw', tegel} en {type:'sloop', tegel}. Slopen vraagt een tweede tik (bevestig = de tegel die wacht).
+// Verbouwen en slopen in het contextpaneel (C15c + keuze-upgrades/specialisaties).
+// Alleen HTML-tekst: de knoppen geven via main.js de orders {type:'verbouw', tegel, keuze?} en {type:'sloop', tegel}.
+// Slopen vraagt een tweede tik (bevestig = de tegel die wacht).
 // Alle getallen komen uit de engine (verbouwStatus, sloopStatus) en model.verbouw, zodat paneel en spel gelijk lopen.
 
-import { verbouwStatus, sloopStatus, niveauVan, isVerbouwbaar, verbouwModel } from '../engine/verbouw.js';
+import {
+  verbouwStatus, sloopStatus, niveauVan, isVerbouwbaar, verbouwModel,
+  verbouwEffectFactor, verbouwVerbruikFactor,
+} from '../engine/verbouw.js';
+import { specialisatiesVan, specialisatieVan } from '../engine/doorbraken.js';
 
 const ESC = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dagen = (n) => `${n} ${n === 1 ? 'dag' : 'dagen'}`;
@@ -25,7 +30,17 @@ function opbrengstTekst(state, opbrengst) {
   return delen.length ? `${delen.join(', ')} terug` : 'niets terug';
 }
 
-// Het blok onder een eigen, afgebouwd gebouw: niveau, Verbouwen met kosten en terugverdientijd, en Slopen.
+function subRegel(V, g, niveau, st, spOud, spNieuw) {
+  const effect = verbouwEffectFactor(V, st.naar, spNieuw) / verbouwEffectFactor(V, niveau, spOud) - 1;
+  const verbruik = verbouwVerbruikFactor(V, st.naar, spNieuw) / verbouwVerbruikFactor(V, niveau, spOud) - 1;
+  const sub = [`${procent(effect)} effect`];
+  if (g.verbruik) sub.push(`${procent(verbruik)} verbruik`);
+  sub.push(`${dagen(st.dagen)}, draait zolang op halve kracht`);
+  if (st.terug != null) sub.push(`terugverdiend in ongeveer ${dagen(st.terug)}`);
+  return sub.join(' · ');
+}
+
+// Het blok onder een eigen, afgebouwd gebouw: niveau, keuze-specialisaties of Verbouwen, en Slopen.
 export function verbouwBlok(state, t, { esc = ESC, kostenTekst, bevestig = null, meter = eigenMeter } = {}) {
   const V = verbouwModel(state);
   if (!V || !state.instellingen.systemen?.verbouw) return '';
@@ -34,31 +49,51 @@ export function verbouwBlok(state, t, { esc = ESC, kostenTekst, bevestig = null,
   if (!p) return '';
   const g = state.pack.gebouwIndex[p.g];
   const niveau = niveauVan(p);
+  const gekozenSp = specialisatieVan(state, p.g, p.keuze);
   const kosten = kostenTekst ?? ((k) => Object.entries(k).map(([r, v]) => `${v} ${r}`).join(' '));
   let h = `<h3 style="margin-top:10px">Verbouwen</h3>`;
   if (isVerbouwbaar(g)) h += niveauBolletjes(niveau, V.niveau_max);
+  if (gekozenSp) {
+    h += `<div class="spec-badge">${gekozenSp.icoon ?? ''} ${esc(gekozenSp.naam)}</div>`;
+  }
   if (p.verbouw) {
     const n = Math.max(0, p.verbouw.klaar - state.dag);
     const voortgang = (state.dag - p.verbouw.start) / Math.max(1, p.verbouw.klaar - p.verbouw.start);
-    h += `<div style="font-size:12px;margin:4px 0">Verbouwing naar niveau ${p.verbouw.naar}, nog ${dagen(n)}. Draait zolang op halve kracht.</div>${meter(voortgang * 100, 'var(--accent)')}`;
+    const naarSp = specialisatieVan(state, p.g, p.verbouw.keuze ?? p.keuze);
+    const richting = naarSp ? ` (${esc(naarSp.naam)})` : '';
+    h += `<div style="font-size:12px;margin:4px 0">Verbouwing naar niveau ${p.verbouw.naar}, nog ${dagen(n)}${richting}. Draait zolang op halve kracht.</div>${meter(voortgang * 100, 'var(--accent)')}`;
   } else if (!isVerbouwbaar(g)) {
     h += `<div class="zacht" style="font-size:12px">${esc(g.naam)} kun je niet verbouwen.</div>`;
   } else {
-    const st = verbouwStatus(state, state.speler, t);
-    if (st.max) {
-      h += `<div class="zacht" style="font-size:12px">Hoogste niveau bereikt.</div>`;
-    } else if (st.naar) {
-      const effect = V.effect[st.naar - 1] / V.effect[niveau - 1] - 1;
-      const verbruik = V.verbruik[st.naar - 1] / V.verbruik[niveau - 1] - 1;
-      const sub = [`${procent(effect)} effect`];
-      if (g.verbruik) sub.push(`${procent(verbruik)} verbruik`);
-      sub.push(`${dagen(st.dagen)}, draait zolang op halve kracht`);
-      if (st.terug != null) sub.push(`terugverdiend in ongeveer ${dagen(st.terug)}`);
-      h += `<div class="actie"><div><b>Naar niveau ${st.naar}</b></div>
-        <button class="knop klein" data-actie="verbouw" data-tegel="${t}" ${st.ok ? '' : 'disabled'} title="${esc(st.reden ?? `Verbouwen naar niveau ${st.naar}`)}">Verbouwen · ${kosten(st.kosten)}</button>
-        <div class="sub">${esc(sub.join(' · '))}${st.ok ? '' : ` · <span class="slecht">${esc(st.reden)}</span>`}</div></div>`;
+    const opties = niveau === 1 ? specialisatiesVan(state, p.g) : [];
+    if (opties.length) {
+      h += `<div class="zacht" style="font-size:11.5px;margin:4px 0">Kies een richting voor niveau 2 (blijft op niveau 3):</div><div class="spec-lijst">`;
+      for (let i = 0; i < opties.length; i++) {
+        const sp = opties[i];
+        const st = verbouwStatus(state, state.speler, t, sp.id);
+        const sub = st.naar ? subRegel(V, g, niveau, st, null, sp) : '';
+        h += `<div class="spec-kaart${st.ok ? '' : ' geblokt'}">
+          <div class="spec-kop"><b>${sp.icoon ?? ''} ${esc(sp.naam)}</b><span class="zacht">${dagen(st.dagen ?? 5)}</span></div>
+          ${sp.voordeel ? `<div class="spec-voordeel">+ ${esc(sp.voordeel)}</div>` : ''}
+          ${sp.keerzijde ? `<div class="spec-keerzijde">− ${esc(sp.keerzijde)}</div>` : ''}
+          <button class="knop klein spec-knop" data-actie="verbouw" data-tegel="${t}" data-keuze="${esc(sp.id)}" ${st.ok ? '' : 'disabled'} title="${esc(st.reden ?? `Kies ${sp.naam}`)}">${esc(sp.naam)} · ${kosten(st.kosten ?? {})}</button>
+          <div class="sub">${esc(sub)}${st.ok ? '' : ` · <span class="slecht">${esc(st.reden)}</span>`}</div>
+        </div>`;
+      }
+      h += '</div>';
     } else {
-      h += `<div class="zacht" style="font-size:12px">${esc(st.reden)}</div>`;
+      const st = verbouwStatus(state, state.speler, t);
+      if (st.max) {
+        h += `<div class="zacht" style="font-size:12px">Hoogste niveau bereikt.</div>`;
+      } else if (st.naar) {
+        const sub = subRegel(V, g, niveau, st, gekozenSp, gekozenSp);
+        const kop = gekozenSp ? `Naar niveau ${st.naar} · ${esc(gekozenSp.naam)}` : `Naar niveau ${st.naar}`;
+        h += `<div class="actie"><div><b>${kop}</b></div>
+          <button class="knop klein" data-actie="verbouw" data-tegel="${t}" ${st.ok ? '' : 'disabled'} title="${esc(st.reden ?? `Verbouwen naar niveau ${st.naar}`)}">Verbouwen · ${kosten(st.kosten)}</button>
+          <div class="sub">${esc(sub)}${st.ok ? '' : ` · <span class="slecht">${esc(st.reden)}</span>`}</div></div>`;
+      } else {
+        h += `<div class="zacht" style="font-size:12px">${esc(st.reden)}</div>`;
+      }
     }
   }
   const ss = sloopStatus(state, state.speler, t);

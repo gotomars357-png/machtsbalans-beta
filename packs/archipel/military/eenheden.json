@@ -1,0 +1,9 @@
+[
+  {"id":"infanterie","naam":"Mariniers","icoon":"🪖","gebouw":"kazerne","kosten":{"kapitaal":45},"bouwtijd":6,"hp":100,"aanval":10,"bereik":1,"snelheid":0.65,"onderhoud":0.3,"beschrijving":"Taai bij kustlandingen, in bos en op heuvels."},
+  {"id":"pantser","naam":"Pantser","icoon":"🛡","gebouw":"wapenfabriek","kosten":{"kapitaal":120,"erts":30},"bouwtijd":10,"hp":220,"aanval":20,"bereik":1,"snelheid":0.9,"onderhoud":0.8,"beschrijving":"Sterk en snel op vlak eilandterrein."},
+  {"id":"artillerie","naam":"Kustartillerie","icoon":"💥","gebouw":"wapenfabriek","kosten":{"kapitaal":110,"erts":25},"bouwtijd":10,"hp":70,"aanval":24,"bereik":3,"snelheid":0.45,"onderhoud":0.6,"beschrijving":"Groot bereik over kusten en baaien, kwetsbaar van dichtbij."},
+  {"id":"drone","naam":"Zeedrones","icoon":"🛸","gebouw":"dronebasis","kosten":{"kapitaal":70,"navigatie":5},"bouwtijd":8,"vliegt":true,"hp":50,"aanval":14,"bereik":2,"snelheid":1.7,"onderhoud":0.5,"beschrijving":"Vliegen moeiteloos over de zeestraten; kunnen geen land bezetten."},
+  {"id":"kolonistenschip","naam":"Kolonistenschip","icoon":"⛵","gebouw":"haven","kosten":{"kapitaal":125,"visvangst":30},"bouwtijd":8,"vaart":true,"kolonist":true,"hp":65,"aanval":0,"bereik":1,"snelheid":1.35,"onderhoud":0.35,"beschrijving":"Sticht een nieuwe kolonie op een van de zes onbewoonde eilanden."},
+  {"id":"fregat","naam":"Fregat","icoon":"🚢","gebouw":"haven","kosten":{"kapitaal":145,"erts":35},"bouwtijd":11,"vaart":true,"hp":170,"aanval":17,"bereik":2,"snelheid":1.5,"onderhoud":0.65,"beschrijving":"Snel oorlogsschip: bewaakt handelsroutes en kolonies."},
+  {"id":"kruiser","naam":"Kruiser","icoon":"⚓","gebouw":"haven","kosten":{"kapitaal":230,"erts":60,"navigatie":6},"bouwtijd":15,"vaart":true,"hp":290,"aanval":26,"bereik":3,"snelheid":1.2,"onderhoud":1.1,"beschrijving":"Zwaar vlaggenschip dat zeestraten domineert en kusten beschiet."}
+]

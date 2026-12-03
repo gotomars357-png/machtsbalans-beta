@@ -1,0 +1,37 @@
+[
+  {
+    "id": "stroom", "naam": "Getijdenstroom", "rol": "energie", "icoon": "⚡", "kleur": "#f2c14e",
+    "start": 130, "opslag_max": 500,
+    "tekort_effect": { "stabiliteit": -18, "productie_factor": 0.35 },
+    "waarschuw_dagen": 40,
+    "advies": "Zonder stroom vallen je havens en werven stil en stijgt de onrust."
+  },
+  {
+    "id": "erts", "naam": "Eilanderts", "rol": "grondstof", "icoon": "⛏", "kleur": "#b08968",
+    "start": 150, "opslag_max": 500,
+    "tekort_effect": { "stabiliteit": -4 },
+    "waarschuw_dagen": 25,
+    "advies": "Erts en hout zijn op kleine eilanden schaars — handel of koloniseer."
+  },
+  {
+    "id": "visvangst", "naam": "Vis & oogst", "rol": "voedsel", "icoon": "🌾", "kleur": "#7fb77e",
+    "start": 130, "opslag_max": 500,
+    "tekort_effect": { "stabiliteit": -28, "productie_factor": 0.8 },
+    "waarschuw_dagen": 40,
+    "advies": "Zonder visvangst en landbouw krimpt je bevolking snel."
+  },
+  {
+    "id": "kapitaal", "naam": "Kapitaal", "rol": "geld", "icoon": "◈", "kleur": "#e8d7a5",
+    "start": 320, "opslag_max": null
+  },
+  {
+    "id": "navigatie", "naam": "Navigatie & tech", "rol": "tech", "icoon": "🧭", "kleur": "#8fb8ff",
+    "start": 0, "opslag_max": 300,
+    "vol_waarschuwing": true,
+    "advies": "Navigatietech versnelt je technologiegroei; volle opslag is verspilling."
+  },
+  {
+    "id": "stabiliteit", "naam": "Stabiliteit", "rol": "stabiliteit", "icoon": "⚖", "kleur": "#d6a2e8",
+    "start": 66
+  }
+]

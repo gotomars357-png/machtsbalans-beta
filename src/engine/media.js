@@ -115,14 +115,16 @@ export function voerMediaActieUit(state, payerIdx, doelIdx, id) {
     if (speler) log(state, 'Propaganda: de steun voor de krijgsmacht stijgt.', 'info');
     return { ok: true };
   }
+  const mediaBonus = regimeEffect(state, payer, 'media_kracht');
   if (a.type === 'belang') {
-    t.media[blok] = Math.min(100, (t.media[blok] ?? 0) + (a.groei ?? 15) / weerstand);
+    const groei = mediaBonus ? (a.groei ?? 15) * (1 + mediaBonus) : (a.groei ?? 15);
+    t.media[blok] = Math.min(100, (t.media[blok] ?? 0) + groei / weerstand);
     if (speler) log(state, `Je koopt je in in de media van ${t.naam}. Invloed: ${t.media[blok].toFixed(0)}.`, 'info');
     else if (t.alignment === state.spelerBlok) log(state, `${blokVan(state, blok).naam} koopt zich in in de media van ${t.naam}.`, 'slecht');
     return { ok: true };
   }
   // Nepnieuws: werkt sterker naarmate je al meer media-invloed hebt, zwakker tegen weerbare landen.
-  const kracht = (0.5 + (t.media[blok] ?? 0) / 100) / weerstand;
+  const kracht = (mediaBonus ? (0.5 + (t.media[blok] ?? 0) / 100) * (1 + mediaBonus) : (0.5 + (t.media[blok] ?? 0) / 100)) / weerstand;
   if (st.ontdekkans && nextRandom(state) < st.ontdekkans) {
     if (!t.vast) t.loyaliteit[blok] = clamp(t.loyaliteit[blok] + (a.ontdekt_loyaliteit ?? -8), 0, 100);
     t.media[blok] = Math.max(0, (t.media[blok] ?? 0) - 10);

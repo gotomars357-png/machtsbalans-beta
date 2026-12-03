@@ -569,7 +569,8 @@ export function legerTick(state) {
     const terrein = TERREIN_DEKKING[geo.tegels[best.t].terrein] ?? 1;
     const thuis = state.eigenaar[best.t] === best.land ? 0.9 : 1;
     const tech = Math.pow(aanvaller.A / verdediger.A, 0.5);
-    const dmg = e.aanval * (u.hp / eenheidType(state, u.type).hp * 0.5 + 0.5) * (0.85 + 0.3 * nextRandom(state)) * tech * terrein * thuis * moraalFactor(aanvaller);
+    const aa = e.vliegt ? regimeEffect(state, verdediger, 'luchtafweer') : 0;
+    const dmg = e.aanval * (u.hp / eenheidType(state, u.type).hp * 0.5 + 0.5) * (0.85 + 0.3 * nextRandom(state)) * tech * terrein * thuis * moraalFactor(aanvaller) * (aa ? 1 - Math.min(0.6, aa) : 1);
     schade.set(best.id, (schade.get(best.id) ?? 0) + dmg);
   }
   // Hoofdsteden verdedigen zich met een militie.

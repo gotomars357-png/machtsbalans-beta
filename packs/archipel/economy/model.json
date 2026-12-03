@@ -1,0 +1,8 @@
+{
+  "_toelichting": "In De Archipel begint de AI vroeger met koloniseren en spelen havens en handel een grotere rol.",
+  "ai_kolonie_start": 160,
+  "ai_max_kolonies": 3,
+  "ai_oorlog_kans": 0.045,
+  "kolonie_groei": 16,
+  "blok_handelsbonus": 0.016
+}

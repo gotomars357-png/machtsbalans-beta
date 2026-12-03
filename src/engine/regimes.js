@@ -3,6 +3,7 @@
 
 import { nextRandom } from './rng.js';
 import { log, kanBetalen, betaal } from './sim.js';
+import { specEffect, doorbraakEffect } from './doorbraken.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -10,13 +11,15 @@ export function regimeVan(state, c) {
   return state.pack.regimes[c.regime];
 }
 
-// Een leiderdoctrine (C13) en de les van een rivaal (C14) tellen op bij het regime-effect. Zonder doctrine of les is
-// dat + 0: exact hetzelfde getal.
+// Een leiderdoctrine (C13), de les van een rivaal (C14), gebouw-specialisaties en landelijke doorbraken tellen op bij
+// het regime-effect. Zonder deze bonussen is dat + 0: exact hetzelfde getal.
 export function regimeEffect(state, c, veld, standaard = 0) {
   const basis = regimeVan(state, c)?.effecten?.[veld] ?? standaard;
   const d = c.doctrine ? state.pack.doctrineIndex?.[c.doctrine]?.effecten?.[veld] ?? 0 : 0;
   const r = c.rivaalLes ? state.pack.rivaalIndex?.[c.rivaalLes]?.effecten?.[veld] ?? 0 : 0;
-  return basis + d + r;
+  const sp = specEffect(state, c, veld);
+  const db = doorbraakEffect(state, c, veld);
+  return basis + d + r + sp + db;
 }
 
 // De doctrine van een land (alleen de speler kan er een hebben), of null.

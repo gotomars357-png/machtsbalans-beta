@@ -82,6 +82,7 @@ export function momentumFoto(s, lijst = null) {
     gebouwen: totaalGebouwen(c),
     leden,
     kolonies,
+    doorbraken: (c?.doorbraken ?? []).slice(),
     haarden,
     oorlogen,
     tekorten,
@@ -108,6 +109,11 @@ export function volgendVooruitzicht(s) {
     const d = Math.max(0, t.klaar - s.dag);
     const e = P.eenheden?.find((x) => x.id === t.type);
     if (!kortst || d < kortst.d) kortst = { d, tekst: `${e?.icoon ?? '🪖'} ${e?.naam ?? t.type} klaar over ${d} ${d === 1 ? 'dag' : 'dagen'}` };
+  }
+  if (c.doorbraakBezig) {
+    const d = Math.max(0, c.doorbraakBezig.klaar - s.dag);
+    const db = P.doorbraakIndex?.[c.doorbraakBezig.id];
+    if (!kortst || d < kortst.d) kortst = { d, tekst: `${db?.icoon ?? '🔬'} ${db?.naam ?? c.doorbraakBezig.id} klaar over ${d} ${d === 1 ? 'dag' : 'dagen'}` };
   }
   if (kortst) return kortst.tekst;
   const fasen = P.verhaal?.fasen || [];
@@ -193,6 +199,18 @@ export function detecteerMijlpalen(geheugen, s, lijst = null) {
   if (vorige.kolonies === 0 && nu.kolonies > 0 && !geheugen.gemeld.has('eerste-kolonie')) {
     geheugen.gemeld.add('eerste-kolonie');
     voegToe({ sleutel: 'eerste-kolonie', soort: 'mijlpaal', prio: 4, icoon: '🚩', titel: 'Eerste kolonie gesticht', klank: 'mijlpaal' });
+  }
+
+  // 4b. Landelijke doorbraak behaald
+  for (let i = 0; i < nu.doorbraken.length; i++) {
+    const id = nu.doorbraken[i];
+    if (vorige.doorbraken.includes(id)) continue;
+    const sl = `doorbraak:${id}`;
+    if (!geheugen.gemeld.has(sl)) {
+      geheugen.gemeld.add(sl);
+      const db = P.doorbraakIndex?.[id];
+      voegToe({ sleutel: sl, soort: 'mijlpaal', prio: 5, icoon: db?.icoon || '🔬', titel: `Doorbraak behaald: ${db?.naam ?? id}`, klank: 'mijlpaal' });
+    }
   }
 
   // 5. Winroute binnen handbereik (75% en 90%)

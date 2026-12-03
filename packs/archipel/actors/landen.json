@@ -1,0 +1,56 @@
+[
+  {
+    "id": "vander", "naam": "Vanderland", "blok": "handelsbond", "kern": true, "speelbaar": true,
+    "persoonlijkheid": "voorzichtig", "regime": "democratie", "leider": "Raadsvrouw Maren Sol", "bevolking": 52,
+    "start": { "kapitaal": 360, "gebouwen": { "centrale": 2, "visserij": 2, "mijn": 2, "industrie": 2, "haven": 1 } },
+    "beschrijving": "Open handelsrepubliek met een vroege haven en sterke kooplieden."
+  },
+  {
+    "id": "klippen", "naam": "Klippenhaven", "blok": "handelsbond", "kern": true, "speelbaar": false,
+    "persoonlijkheid": "voorzichtig", "regime": "monarchie", "leider": "Koningin Elara", "bevolking": 30,
+    "beschrijving": "Rotsachtig bondgenootschapseiland met betrouwbare scheepswerven."
+  },
+  {
+    "id": "caldera", "naam": "Caldera", "blok": "koraalpact", "kern": true, "speelbaar": true,
+    "persoonlijkheid": "agressief", "regime": "militair", "leider": "Admiraal Korr", "bevolking": 56,
+    "start": { "kapitaal": 300, "gebouwen": { "centrale": 3, "visserij": 2, "mijn": 2, "industrie": 2, "haven": 1 } },
+    "beschrijving": "Vulkanisch vlootbolwerk dat inzet op slagkracht en zeestraten."
+  },
+  {
+    "id": "basalt", "naam": "Basaltkust", "blok": "koraalpact", "kern": true, "speelbaar": false,
+    "persoonlijkheid": "opportunistisch", "regime": "eenpartijstaat", "leider": "Directeur Vorn", "bevolking": 34,
+    "beschrijving": "Industrieel mijnbouweiland aan de oostrand van de Binnenzee."
+  },
+  {
+    "id": "solaris", "naam": "Solaris", "blok": "zuidergilde", "kern": true, "speelbaar": true,
+    "persoonlijkheid": "opportunistisch", "regime": "monarchie", "leider": "Kanselier Veya", "bevolking": 48,
+    "start": { "kapitaal": 340, "gebouwen": { "centrale": 2, "windpark": 1, "visserij": 2, "mijn": 2, "industrie": 2, "haven": 1 } },
+    "beschrijving": "Zonnig gilde-eiland dat groeit op schone energie, kennis en zeehandel."
+  },
+  {
+    "id": "meridia", "naam": "Meridia",
+    "persoonlijkheid": "voorzichtig", "regime": "democratie", "leider": "Voorzitter Liora", "bevolking": 32,
+    "beschrijving": "Noordelijk doorvoereiland aan de Noorderstraat."
+  },
+  {
+    "id": "saffraan", "naam": "Saffraankust",
+    "persoonlijkheid": "opportunistisch", "regime": "monarchie", "leider": "Vorst Tarek", "bevolking": 36,
+    "start": { "gebouwen": { "centrale": 2, "visserij": 2, "mijn": 2, "industrie": 2, "opslag": 1 } },
+    "beschrijving": "Rijk kruiden- en handelseiland midden tussen de drie blokken."
+  },
+  {
+    "id": "stormkaap", "naam": "Stormkaap",
+    "persoonlijkheid": "agressief", "regime": "militair", "leider": "Commandant Brakk", "bevolking": 38,
+    "beschrijving": "Winderige zuidwestelijke vesting bij de open oceaan."
+  },
+  {
+    "id": "lagoen", "naam": "Lagoenrijk",
+    "persoonlijkheid": "isolationistisch", "regime": "theocratie", "leider": "Hoogbewaarder Nori", "bevolking": 30,
+    "beschrijving": "Gesloten eilandenstaat vol stille baaien en eeuwenoude tradities."
+  },
+  {
+    "id": "tijhaven", "naam": "Tijhaven",
+    "persoonlijkheid": "opportunistisch", "regime": "democratie", "leider": "Burgemeester Daan", "bevolking": 34,
+    "beschrijving": "Bruisende stapelplaats aan het Zuiderdiep."
+  }
+]

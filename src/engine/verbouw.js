@@ -14,6 +14,25 @@ import { regimeEffect } from './regimes.js';
 import { brandhaardOp } from './brandhaarden.js';
 import { inOorlog } from './leger.js';
 import { tegelAfstand } from './geografie.js';
+import { specialisatieVan } from './doorbraken.js';
+
+export function verbouwEffectFactor(V, niveau, sp = null) {
+  const f = V.effect[niveau - 1] || 1;
+  if (!sp || niveau <= 1 || !sp.effect_bonus) return f;
+  return Math.max(0.2, f * (1 + sp.effect_bonus));
+}
+
+export function verbouwVerbruikFactor(V, niveau, sp = null) {
+  const f = V.verbruik[niveau - 1] || 1;
+  if (!sp || niveau <= 1 || sp.verbruik_factor == null) return f;
+  return f * sp.verbruik_factor;
+}
+
+export function verbouwOnderhoudFactor(V, niveau, sp = null) {
+  const f = V.onderhoud[niveau - 1] || 1;
+  if (!sp || niveau <= 1 || sp.onderhoud_factor == null) return f;
+  return f * sp.onderhoud_factor;
+}
 
 export function niveauVan(p) {
   return p?.niveau ?? 1;
@@ -50,18 +69,19 @@ function eerdereStappen(c, p) {
   return n;
 }
 
-export function verbouwKosten(state, c, p) {
+export function verbouwKosten(state, c, p, keuze = null) {
   const V = verbouwModel(state);
   const g = state.pack.gebouwIndex[p.g];
-  const f = V.kosten[niveauVan(p) - 1] * (1 + V.kosten_schaal * eerdereStappen(c, p)) * (1 - regimeEffect(state, c, 'bouw_korting'));
+  const sp = niveauVan(p) === 1 ? (keuze ? specialisatieVan(state, p.g, keuze) : null) : specialisatieVan(state, p.g, p.keuze);
+  const f = V.kosten[niveauVan(p) - 1] * (sp?.kosten_factor ?? 1) * (1 + V.kosten_schaal * eerdereStappen(c, p)) * (1 - regimeEffect(state, c, 'bouw_korting'));
   const kosten = {};
   for (const [r, v] of Object.entries(g.kosten || {})) kosten[r] = Math.round(v * f);
   return kosten;
 }
 
-export function verbouwDagen(state, g, niveau) {
+export function verbouwDagen(state, g, niveau, sp = null) {
   const V = verbouwModel(state);
-  return Math.max(1, Math.round((g.bouwtijd ?? 5) * V.bouwtijd[niveau - 1]));
+  return Math.max(1, Math.round((g.bouwtijd ?? 5) * V.bouwtijd[niveau - 1] * (sp?.bouwtijd_factor ?? 1)));
 }
 
 // Ruwe waarde in geld per dag van één eenheid van een resource (dezelfde weging als kostenInGeld).
@@ -81,28 +101,33 @@ function brutoWaarde(state, c, p, g, f) {
   return w;
 }
 
-// De factor waarmee p.eff nu al vermenigvuldigd is (niveau en eventueel halve kracht).
+// De factor waarmee p.eff nu al vermenigvuldigd is (niveau, eventuele specialisatie en halve kracht).
 function effectNu(state, p) {
   const V = verbouwModel(state);
-  return (V.effect[niveauVan(p) - 1] || 1) * (p.verbouw ? V.tijdens : 1) || 1;
+  const sp = specialisatieVan(state, p.g, p.keuze);
+  return verbouwEffectFactor(V, niveauVan(p), sp) * (p.verbouw ? V.tijdens : 1) || 1;
 }
 
 // Terugverdientijd in dagen van een stap naar `naar`: (kosten + verloren halve kracht) / (extra opbrengst - extra
 // verbruik - extra onderhoud). null als het gebouw er in geld niets mee verdient (bijvoorbeeld een school).
-export function terugverdientijd(state, c, p, kosten, naar) {
+export function terugverdientijd(state, c, p, kosten, naar, spNieuw = null) {
   const V = verbouwModel(state);
   const M = state.pack.model;
   const g = state.pack.gebouwIndex[p.g];
   const van = niveauVan(p);
   if ((p.uit ?? 0) > state.dag) return null;
-  const nu = brutoWaarde(state, c, p, g, V.effect[van - 1]);
-  const straks = brutoWaarde(state, c, p, g, V.effect[naar - 1]);
+  const spOud = specialisatieVan(state, p.g, p.keuze);
+  const sp = spNieuw ?? spOud;
+  const nu = brutoWaarde(state, c, p, g, verbouwEffectFactor(V, van, spOud));
+  const straks = brutoWaarde(state, c, p, g, verbouwEffectFactor(V, naar, sp));
   let extraVerbruik = 0;
-  for (const [r, v] of Object.entries(g.verbruik || {})) extraVerbruik += (V.verbruik[naar - 1] - V.verbruik[van - 1]) * v * prijs(state, r);
-  const extraOnderhoud = (V.onderhoud[naar - 1] - V.onderhoud[van - 1]) * (g.onderhoud ?? M.onderhoud_per_gebouw);
+  for (const [r, v] of Object.entries(g.verbruik || {})) {
+    extraVerbruik += (verbouwVerbruikFactor(V, naar, sp) - verbouwVerbruikFactor(V, van, spOud)) * v * prijs(state, r);
+  }
+  const extraOnderhoud = (verbouwOnderhoudFactor(V, naar, sp) - verbouwOnderhoudFactor(V, van, spOud)) * (g.onderhoud ?? M.onderhoud_per_gebouw);
   const netto = straks - nu - extraVerbruik - extraOnderhoud;
   if (!(netto > 0.01)) return null;
-  const verlies = nu * (1 - V.tijdens) * verbouwDagen(state, g, van);
+  const verlies = nu * (1 - V.tijdens) * verbouwDagen(state, g, van, sp);
   const dagen = Math.ceil((kostenInGeld(state, kosten) + verlies) / netto);
   // Pas na jaren terug (review: industrie 2→3 gaf 7757 dagen) is in een potje geen terugverdientijd: dan geen getal.
   return dagen > 999 ? null : dagen;
@@ -122,7 +147,7 @@ function eigenPlaatsing(state, c, t) {
   return { i, p: c.plaatsingen[i] };
 }
 
-export function verbouwStatus(state, landIdx, t) {
+export function verbouwStatus(state, landIdx, t, keuze = null) {
   const c = state.landen[landIdx];
   const V = verbouwModel(state);
   if (!c || !V) return { ok: false, reden: 'Verbouwen zit niet in deze wereld.' };
@@ -135,27 +160,36 @@ export function verbouwStatus(state, landIdx, t) {
   const niveau = niveauVan(p);
   if (p.verbouw) return { ok: false, reden: `Wordt al verbouwd: nog ${Math.max(0, p.verbouw.klaar - state.dag)} dagen.`, niveau, bezig: true };
   if (niveau >= V.niveau_max) return { ok: false, reden: 'Al op het hoogste niveau.', niveau, max: true };
+  let sp = null;
+  if (keuze != null) {
+    if (niveau > 1 && keuze !== p.keuze) return { ok: false, reden: 'De gekozen richting staat al vast op niveau 2.', niveau };
+    sp = specialisatieVan(state, p.g, keuze);
+    if (!sp) return { ok: false, reden: 'Onbekende verbouwrichting voor dit gebouw.', niveau };
+  } else if (niveau > 1 && p.keuze) {
+    sp = specialisatieVan(state, p.g, p.keuze);
+  }
   const naar = niveau + 1;
-  const kosten = verbouwKosten(state, c, p);
-  const dagen = verbouwDagen(state, g, niveau);
-  const terug = terugverdientijd(state, c, p, kosten, naar);
-  const basis = { niveau, naar, kosten, dagen, terug };
+  const kosten = verbouwKosten(state, c, p, sp?.id ?? null);
+  const dagen = verbouwDagen(state, g, niveau, sp);
+  const terug = terugverdientijd(state, c, p, kosten, naar, sp);
+  const basis = { niveau, naar, kosten, dagen, terug, keuze: sp?.id ?? null, specialisatie: sp };
   const max = state.pack.model.max_bouw;
   if (c.bouw.length + actieveVerbouw(c) >= max) return { ...basis, ok: false, reden: `Maximaal ${max} projecten tegelijk.` };
   if (!kanBetalen(c, kosten)) return { ...basis, ok: false, reden: 'Onvoldoende middelen.' };
   return { ...basis, ok: true };
 }
 
-export function voerVerbouwUit(state, landIdx, t) {
-  const st = verbouwStatus(state, landIdx, t);
+export function voerVerbouwUit(state, landIdx, t, keuze = null) {
+  const st = verbouwStatus(state, landIdx, t, keuze);
   if (!st.ok) return st;
   const c = state.landen[landIdx];
   const p = c.plaatsingen[plaatsingIndex(c, t)];
   betaal(c, st.kosten);
   p.verbouw = { naar: st.naar, start: state.dag, klaar: state.dag + st.dagen };
+  if (keuze && niveauVan(p) === 1) p.verbouw.keuze = keuze;
   herbereken(state, c);
   if (landIdx === state.speler) state.balans.investeren += kostenInGeld(state, st.kosten) * 0.03;
-  return { ok: true, naar: st.naar, dagen: st.dagen };
+  return { ok: true, naar: st.naar, dagen: st.dagen, keuze: st.keuze };
 }
 
 // Dagelijks per land (vanuit economieTick): verbouwingen die vandaag klaar zijn. Geeft true als er iets klaar is.
@@ -165,9 +199,14 @@ export function verbouwTick(state, c) {
     const p = c.plaatsingen[i];
     if (!p.verbouw || p.verbouw.klaar > state.dag) continue;
     p.niveau = p.verbouw.naar;
+    if (p.verbouw.keuze) p.keuze = p.verbouw.keuze;
     delete p.verbouw;
     klaar = true;
-    if (c.idx === state.speler) log(state, `${state.pack.gebouwIndex[p.g].naam} verbouwd tot niveau ${p.niveau}.`, 'goed', true);
+    if (c.idx === state.speler) {
+      const sp = specialisatieVan(state, p.g, p.keuze);
+      const naam = state.pack.gebouwIndex[p.g].naam;
+      log(state, sp ? `${naam} verbouwd tot ${sp.naam} (niveau ${p.niveau}).` : `${naam} verbouwd tot niveau ${p.niveau}.`, 'goed', true);
+    }
   }
   return klaar;
 }
@@ -176,8 +215,10 @@ export function verbouwTick(state, c) {
 export function sloopOpbrengst(state, c, p) {
   const V = verbouwModel(state);
   const g = state.pack.gebouwIndex[p.g];
+  const sp = specialisatieVan(state, p.g, p.keuze);
+  const kf = sp?.kosten_factor ?? 1;
   let som = 1;
-  for (let n = 1; n < niveauVan(p); n++) som += V.kosten[n - 1];
+  for (let n = 1; n < niveauVan(p); n++) som += V.kosten[n - 1] * kf;
   const terug = {};
   for (const [r, v] of Object.entries(g.kosten || {})) {
     const x = Math.round(V.sloop_terug * v * som);
@@ -283,14 +324,18 @@ function zetKavel(state, t, gebouw) {
 // Achtervoegsel voor de vingerafdruk: leeg als er nooit verbouwd of gesloopt is.
 export function verbouwAfdruk(state) {
   let sN = 0, vL = 0, sL = 0;
+  const keuzes = [];
   for (let i = 0; i < state.landen.length; i++) {
     const c = state.landen[i];
     for (let j = 0; j < c.plaatsingen.length; j++) {
       const p = c.plaatsingen[j];
       sN += (p.niveau ?? 1) - 1;
       if (p.verbouw) vL += 1;
+      if (p.keuze) keuzes.push(`${p.t}:${p.keuze}`);
+      else if (p.verbouw?.keuze) keuzes.push(`${p.t}~${p.verbouw.keuze}`);
     }
     sL += (c.sloop ?? []).length;
   }
-  return sN + vL + sL > 0 ? `#v${sN}-${vL}-${sL}` : '';
+  const sp = keuzes.length ? `-${keuzes.join(',')}` : '';
+  return sN + vL + sL > 0 || sp ? `#v${sN}-${vL}-${sL}${sp}` : '';
 }

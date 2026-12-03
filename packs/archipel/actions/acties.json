@@ -1,0 +1,22 @@
+{
+  "overname": [
+    {
+      "id": "aansluiting",
+      "naam": "Vreedzame aansluiting",
+      "type": "aansluiting",
+      "kosten": { "@geld": 190 },
+      "afkoeling": 90,
+      "vereist": { "loyaliteit": 50, "media": 20, "moraal_max": 55 },
+      "beschrijving": "Win zonder oorlog: trek een eilandstaat over de streep via handel, media en lage strijdwil."
+    },
+    {
+      "id": "ultimatum",
+      "naam": "Ultimatum stellen",
+      "type": "ultimatum",
+      "kosten": { "@geld": 100 },
+      "afkoeling": 120,
+      "vereist": { "overmacht": 1.8, "moraal_max": 55 },
+      "beschrijving": "Vloot- en legerovermacht tegen een eiland dat niet wil vechten."
+    }
+  ]
+}

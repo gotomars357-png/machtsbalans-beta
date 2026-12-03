@@ -1,0 +1,133 @@
+[
+  {
+    "id": "tol_noorderstraat",
+    "titel": "Tol bij de Noorderstraat",
+    "eenmalig": true,
+    "tekst": "Een rivaliserend blok heft plotseling hoge tol op vrachtschepen door de Noorderstraat. Jouw reders klagen steen en been.",
+    "voorwaarde": { "na_dag": 140, "kans_per_dag": 0.003 },
+    "keuzes": [
+      {
+        "tekst": "Escorteer je eigen konvooien met marineschepen",
+        "effect": { "spanning": 4, "moraal": 5, "duur_dagen": 40 },
+        "vervolg": { "event": "konvooi_noorderstraat", "na_dagen": 20 }
+      },
+      {
+        "tekst": "Betaal tijdelijk mee om de rust te bewaren",
+        "effect": { "kapitaal": -60, "spanning": -4, "loyaliteit_zwevend": 2 },
+        "vereist": { "kapitaal": 60 }
+      },
+      {
+        "tekst": "Omvaren via het Zuiderdiep",
+        "effect": { "productie_factor": 0.94, "duur_dagen": 35, "stabiliteit": 1 }
+      }
+    ]
+  },
+  {
+    "id": "konvooi_noorderstraat",
+    "titel": "Konvooi bereikt de engte",
+    "alleen_als_vervolg": true,
+    "tekst": "Je geëscorteerde vrachtschepen staan oog in oog met de patrouilleboten bij de Noorderstraat.",
+    "keuzes": [
+      {
+        "tekst": "Doorvaren met volle vaart",
+        "effect": { "moraal": 6, "loyaliteit_zwevend": 3, "spanning": 5, "duur_dagen": 40 }
+      },
+      {
+        "tekst": "Onderhandelen op de brug over vrije doortocht",
+        "effect": { "spanning": -8, "kapitaal": -30, "stabiliteit": 2 },
+        "vereist": { "kapitaal": 30 }
+      },
+      {
+        "tekst": "Terugkeren om geen schot te riskeren",
+        "effect": { "spanning": -6, "moraal": -4, "duur_dagen": 30 }
+      }
+    ]
+  },
+  {
+    "id": "koraalbank_erts",
+    "titel": "Rijke zeebodem ontdekt",
+    "afkoeling": 450,
+    "tekst": "Onderzoekers ontdekken een rijke ertslaag vlak onder een ondiepe koraalbank binnen jouw wateren.",
+    "voorwaarde": { "na_dag": 100, "kans_per_dag": 0.0025 },
+    "keuzes": [
+      {
+        "tekst": "Direct winnen voor de scheepswerven",
+        "effect": { "erts": 70, "stabiliteit": -2 }
+      },
+      {
+        "tekst": "Beschermen als kraamkamer voor de visserij",
+        "effect": { "visvangst": 60, "stabiliteit": 3 }
+      },
+      {
+        "tekst": "Gezamenlijk onderzoeken met buureilanden",
+        "effect": { "navigatie": 8, "loyaliteit_zwevend": 3 }
+      }
+    ]
+  },
+  {
+    "id": "kapers_route",
+    "titel": "Kapers op de handelsroute",
+    "afkoeling": 480,
+    "tekst": "Snelle boten kapen onbewaakte vrachtschepen tussen de eilanden. De geruchten zeggen dat een rivaal ze stilzwijgend steunt.",
+    "voorwaarde": { "na_dag": 220, "kans_per_dag": 0.0022 },
+    "keuzes": [
+      {
+        "tekst": "Kustwacht en patrouilles uitbreiden",
+        "effect": { "kapitaal": -55, "stabiliteit": 2, "moraal": 3, "duur_dagen": 35 },
+        "vereist": { "kapitaal": 55 }
+      },
+      {
+        "tekst": "Kapers ontmaskeren in de internationale pers",
+        "effect": { "loyaliteit_zwevend": 3, "complot": -3, "spanning": 2 }
+      },
+      {
+        "tekst": "Verliezen voor lief nemen en kosten verhalen op reders",
+        "effect": { "kapitaal": -35, "stabiliteit": -3 }
+      }
+    ]
+  },
+  {
+    "id": "stormvloed_havens",
+    "titel": "Springtij bedreigt de kades",
+    "afkoeling": 500,
+    "tekst": "Een zeldzaam springtij stuwt het water gevaarlijk hoog tegen de zeeweringen van je hoofdstad.",
+    "voorwaarde": { "na_dag": 160, "kans_per_dag": 0.002 },
+    "keuzes": [
+      {
+        "tekst": "Nooddijken aanleggen met extra materiaal",
+        "effect": { "erts": -35, "kapitaal": -40, "stabiliteit": 3 },
+        "vereist": { "erts": 35, "kapitaal": 40 }
+      },
+      {
+        "tekst": "Havens tijdelijk sluiten en schepen naar zee sturen",
+        "effect": { "productie_factor": 0.92, "duur_dagen": 25 }
+      },
+      {
+        "tekst": "Gokken dat de oude kades het houden",
+        "effect": { "stabiliteit": -4, "visvangst": -30 }
+      }
+    ]
+  },
+  {
+    "id": "grote_regatta",
+    "titel": "De Grote Regatta van De Archipel",
+    "eenmalig": true,
+    "tekst": "De zwevende eilanden organiseren een beroemde zeilrace langs alle grote havens. De hele wereld kijkt mee.",
+    "voorwaarde": { "na_dag": 260, "kans_per_dag": 0.0025 },
+    "keuzes": [
+      {
+        "tekst": "Groots sponsoren en je omroep laten verslaan",
+        "effect": { "kapitaal": -75, "loyaliteit_zwevend": 5, "stabiliteit": 3 },
+        "vereist": { "kapitaal": 75 }
+      },
+      {
+        "tekst": "Meedoen met je modernste navigatieschip",
+        "effect": { "navigatie": 10, "loyaliteit_zwevend": 2 }
+      },
+      {
+        "tekst": "Bescheiden delegatie sturen",
+        "effect": { "stabiliteit": 1 }
+      }
+    ]
+  }
+]

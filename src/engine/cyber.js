@@ -8,6 +8,7 @@ import {
   log, blokVan, isOntgrendeld, kanBetalen, betaal, actieKosten, kostenInGeld, herbereken, escalatieStatus, bouw, bouwKosten,
 } from './sim.js';
 import { voorziening } from './samenleving.js';
+import { regimeEffect } from './regimes.js';
 import { partij, partijNaam } from './leger.js';
 import { animatie } from './media.js';
 import { actieveVerbouw, niveauVan } from './verbouw.js';
@@ -33,14 +34,16 @@ export function communicatieStil(state, c) {
 }
 
 export function cyberVerdediging(state, c) {
-  return voorziening(state, c, 'cyberverdediging');
+  return voorziening(state, c, 'cyberverdediging') + regimeEffect(state, c, 'cyberverdediging');
 }
 
 // Kansen zoals de UI ze vooraf toont: slagen en ontdekking.
 export function cyberKansen(state, payer, t, e, v) {
   const weer = Math.max(0, t.weerbaarheid) / (e.weerbaarheid_schaal ?? 40);
   const verd = cyberVerdediging(state, t);
-  const kans = clamp((e.kans ?? 0.8) / (1 + weer + verd * (e.verdediging ?? 0.5)), 0.05, 0.95);
+  const kwets = regimeEffect(state, t, 'cyber_kwetsbaarheid');
+  const basisKans = kwets ? (e.kans ?? 0.8) * (1 + kwets) : (e.kans ?? 0.8);
+  const kans = clamp(basisKans / (1 + weer + verd * (e.verdediging ?? 0.5)), 0.05, 0.95);
   const ontdekkans = clamp((v.ontdekkans ?? 0.25) * (1 + weer * 0.5 + verd * (e.verdediging_ontdekking ?? 0.6)), 0, 0.95);
   return { kans, ontdekkans, verdediging: verd };
 }

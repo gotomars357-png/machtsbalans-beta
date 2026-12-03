@@ -1,0 +1,53 @@
+{
+  "breedte": 1000,
+  "hoogte": 620,
+  "zeeen": [
+    { "naam": "Noorderstraat", "x": 495, "y": 145 },
+    { "naam": "Binnenzee", "x": 500, "y": 310 },
+    { "naam": "Zuiderdiep", "x": 485, "y": 485 }
+  ],
+  "regios": [
+    { "land": "vander", "x": 155, "y": 185, "gewicht": 1.25 },
+    { "land": "klippen", "x": 195, "y": 365, "gewicht": 1.08 },
+    { "land": "meridia", "x": 390, "y": 135, "gewicht": 1.05 },
+    { "land": "caldera", "x": 820, "y": 175, "gewicht": 1.25 },
+    { "land": "basalt", "x": 810, "y": 365, "gewicht": 1.08 },
+    { "land": "saffraan", "x": 620, "y": 135, "gewicht": 1.05 },
+    { "land": "stormkaap", "x": 195, "y": 495, "gewicht": 1.15 },
+    { "land": "tijhaven", "x": 395, "y": 495, "gewicht": 1.05 },
+    { "land": "solaris", "x": 615, "y": 490, "gewicht": 1.22 },
+    { "land": "lagoen", "x": 815, "y": 495, "gewicht": 1.08 }
+  ],
+  "zee": [
+    { "x": 500, "y": 305, "gewicht": 1.5 },
+    { "x": 405, "y": 295, "gewicht": 0.95 },
+    { "x": 595, "y": 300, "gewicht": 0.95 },
+    { "x": 500, "y": 225, "gewicht": 0.85 }
+  ],
+  "handelsroutes": [
+    ["vander", "klippen"],
+    ["vander", "meridia"],
+    ["meridia", "saffraan"],
+    ["saffraan", "caldera"],
+    ["caldera", "basalt"],
+    ["klippen", "stormkaap"],
+    ["stormkaap", "tijhaven"],
+    ["tijhaven", "solaris"],
+    ["solaris", "lagoen"],
+    ["basalt", "lagoen"],
+    ["vander", "saffraan"],
+    ["solaris", "saffraan"],
+    ["klippen", "tijhaven"],
+    ["vander", "stormkaap"],
+    ["caldera", "lagoen"]
+  ],
+  "eilanden": [
+    { "naam": "Zoutbank", "x": 500, "y": 305, "straal": 34 },
+    { "naam": "Koraalrif", "x": 395, "y": 280, "straal": 28 },
+    { "naam": "Mistklip", "x": 610, "y": 280, "straal": 28 },
+    { "naam": "Parelbaai", "x": 525, "y": 395, "straal": 28 },
+    { "naam": "Ankerplaat", "x": 415, "y": 385, "straal": 27 },
+    { "naam": "Bakenrots", "x": 495, "y": 205, "straal": 27 },
+    { "naam": "Westerklip", "x": 36, "y": 320, "straal": 28 }
+  ]
+}

@@ -305,7 +305,7 @@ table.vr td.r { text-align: right; font-family: var(--mono); }
 .db-doel.db-kans .db-kop { color: var(--goed); }
 .db-doel.db-hulp { border-color: rgba(240,180,41,.55); border-left-color: var(--accent); }
 .db-doel.db-hulp.db-dreiging { border-color: rgba(242,112,106,.65); border-left-color: var(--slecht); }
-.db-kop { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.doelbalk .db-kop { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
 .db-titel { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-balk { height: 5px; background: #0c131b; border-radius: 3px; overflow: hidden; }
 .db-balk span { display: block; height: 100%; background: var(--accent); transition: width .4s ease; }
@@ -326,7 +326,7 @@ table.vr td.r { text-align: right; font-family: var(--mono); }
 @media (max-width: 600px) {
   .doelbalk { top: 8px; left: 8px; right: 8px; width: auto; transform: none; }
   .db-doel { grid-template-columns: 1fr 44px auto; column-gap: 6px; padding: 5px 8px; font-size: 12px; }
-  .db-kop, .db-waarom { display: none; }
+  .doelbalk .db-kop, .doelbalk .db-waarom { display: none; }
   .db-pct { font-size: 10.5px; }
   .doelbalk .db-bijna { justify-content: flex-start; flex-wrap: nowrap; overflow: hidden; gap: 4px; }
   .doelbalk .db-bijna .db-kop { display: none; }

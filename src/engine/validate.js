@@ -99,6 +99,7 @@ export function validatePack(p) {
   checkDoctrines(p, fouten);
   checkRivalen(p, fouten);
   checkKrant(p, waarschuwingen);
+  checkDoorbraken(p, resIds, gebIds, fouten);
   for (const o of p.verhaal.overwinning || []) {
     if (!OVERWINNING_TYPES.includes(o.type)) fouten.push(`Onbekende overwinningsvoorwaarde '${o.type}'.`);
   }
@@ -177,6 +178,22 @@ function checkMeegroeiend(p, fouten) {
 function checkVerbouw(p, fouten) {
   for (const g of p.gebouwen) {
     if (g.verbouwbaar != null && typeof g.verbouwbaar !== 'boolean') fouten.push(`Gebouw '${g.id}': verbouwbaar moet true of false zijn.`);
+    if (g.specialisaties != null) {
+      if (!Array.isArray(g.specialisaties)) fouten.push(`Gebouw '${g.id}': specialisaties moet een lijst zijn.`);
+      else {
+        const spIds = new Set();
+        for (const sp of g.specialisaties) {
+          if (!sp?.id) { fouten.push(`Gebouw '${g.id}': een specialisatie mist een id.`); continue; }
+          if (spIds.has(sp.id)) fouten.push(`Gebouw '${g.id}': specialisatie '${sp.id}' komt dubbel voor.`);
+          spIds.add(sp.id);
+          if (!sp.naam) fouten.push(`Gebouw '${g.id}': specialisatie '${sp.id}' mist een naam.`);
+          for (const f of ['kosten_factor', 'bouwtijd_factor', 'verbruik_factor', 'onderhoud_factor']) {
+            if (sp[f] != null && (typeof sp[f] !== 'number' || !(sp[f] >= 0))) fouten.push(`Gebouw '${g.id}': specialisatie '${sp.id}' veld '${f}' moet een getal >= 0 zijn.`);
+          }
+          if (sp.effect_bonus != null && typeof sp.effect_bonus !== 'number') fouten.push(`Gebouw '${g.id}': specialisatie '${sp.id}' veld 'effect_bonus' moet een getal zijn.`);
+        }
+      }
+    }
   }
   const V = p.model?.verbouw;
   if (V == null) return;
@@ -195,6 +212,25 @@ function checkVerbouw(p, fouten) {
   if (V.sloop_dagen < 1) fouten.push(`${waar}: sloop_dagen moet minstens 1 zijn.`);
   for (const [soort, s] of Object.entries(V.sloop_stabiliteit || {})) {
     if (typeof s?.waarde !== 'number' || typeof s?.dagen !== 'number' || !(s.dagen >= 0)) fouten.push(`${waar}: sloop_stabiliteit.${soort} vraagt een waarde en een aantal dagen.`);
+  }
+}
+
+function checkDoorbraken(p, resIds, gebIds, fouten) {
+  const max = p.model?.doorbraak_max;
+  if (max != null && (!Number.isInteger(max) || max < 0)) fouten.push('model.doorbraak_max moet een geheel getal >= 0 zijn.');
+  if (p.doorbraken == null) return;
+  if (!Array.isArray(p.doorbraken)) { fouten.push('doorbraken moet een lijst zijn.'); return; }
+  const ids = new Set();
+  for (const d of p.doorbraken) {
+    if (!d?.id) { fouten.push('Een doorbraak mist een id.'); continue; }
+    if (ids.has(d.id)) fouten.push(`Doorbraak '${d.id}' komt dubbel voor.`);
+    ids.add(d.id);
+    if (!d.naam) fouten.push(`Doorbraak '${d.id}' mist een naam.`);
+    if (d.dagen != null && (typeof d.dagen !== 'number' || !(d.dagen > 0))) fouten.push(`Doorbraak '${d.id}': dagen moet > 0 zijn.`);
+    if (d.vereist_gebouw && !gebIds.has(d.vereist_gebouw)) fouten.push(`Doorbraak '${d.id}': onbekend gebouw '${d.vereist_gebouw}'.`);
+    for (const r of Object.keys(d.kosten || {})) {
+      if (!resIds.has(r)) fouten.push(`Doorbraak '${d.id}' kost onbekende resource '${r}'.`);
+    }
   }
 }
 

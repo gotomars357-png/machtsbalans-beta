@@ -1,0 +1,95 @@
+[
+  {
+    "id": "havenstaking",
+    "naam": "Staking op de containerkade",
+    "tekst": "Havenarbeiders leggen de kranen stil uit protest tegen overwerk. Schepen stapelen zich op voor de kust.",
+    "anker": "haven",
+    "pictogram": "golf",
+    "voorwaarde": { "na_dag": 100, "kans_per_dag": 0.0009 },
+    "groei_per_dag": 1.6,
+    "deadline_dagen": 55,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -3, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "Vrachtschepen wijken uit naar buureilanden.", "effect": { "stabiliteit_doel": -4, "productie_factor": 0.95, "duur_dagen": 30 }, "gebouw_uit_dagen": 0 }
+    ],
+    "acties": [
+      { "id": "overleg", "naam": "In gesprek met de havenbond", "tekst": "Rustig, maar kost tien dagen geduld.", "kosten": { "kapitaal": 40 }, "druk": -50, "vertraging_dagen": 10, "effect": {} },
+      { "id": "kustwacht", "naam": "Kustwacht opent de kade", "tekst": "De kranen draaien weer, de sfeer verhardt.", "kosten": { "kapitaal": 65 }, "vereist_gebouw": "politie", "druk": -65, "effect": { "stabiliteit": -2 } },
+      { "id": "loonsverhoging", "naam": "Ploegentoeslag toekennen", "tekst": "Duur, maar de haven draait meteen op volle kracht.", "kosten": { "kapitaal": 120 }, "druk": -100, "effect": { "stabiliteit": 1 } }
+    ],
+    "uitbarsting": {
+      "tekst": "De haven ligt een maand stil en de handel krijgt een flinke tik.",
+      "effect": { "stabiliteit": -5, "kapitaal": -50, "productie_factor": 0.94, "duur_dagen": 30 },
+      "gebouw_uit_dagen": 30
+    }
+  },
+  {
+    "id": "getijdenstoring",
+    "naam": "Storing in de getijdencentrale",
+    "tekst": "Zware aanslag en golfslag blokkeren de turbines. Zonder onderhoud valt de centrale stil.",
+    "anker": "centrale",
+    "pictogram": "bliksem",
+    "voorwaarde": { "na_dag": 110, "kans_per_dag": 0.0008 },
+    "groei_per_dag": 1.7,
+    "deadline_dagen": 50,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -2.5, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "Delen van het eiland zitten met wisselende stroom.", "effect": { "stabiliteit_doel": -4, "productie_factor": 0.95, "duur_dagen": 30 }, "gebouw_uit_dagen": 0 }
+    ],
+    "acties": [
+      { "id": "duikploeg", "naam": "Duikploeg sturen", "tekst": "Betaalbaar herstel in ongeveer tien dagen.", "kosten": { "kapitaal": 45 }, "druk": -55, "vertraging_dagen": 10, "effect": {} },
+      { "id": "onderdelen", "naam": "Nieuwe turbines uit voorraad", "tekst": "Snel en degelijk, kost wat erts.", "kosten": { "kapitaal": 80, "erts": 15 }, "druk": -100, "effect": {} }
+    ],
+    "uitbarsting": {
+      "tekst": "De getijdencentrale valt een maand uit.",
+      "effect": { "stabiliteit": -4, "stroom": -35, "productie_factor": 0.93, "duur_dagen": 30 },
+      "gebouw_uit_dagen": 30
+    }
+  },
+  {
+    "id": "werfbrand",
+    "naam": "Onveiligheid op de scheepswerf",
+    "tekst": "Na een ongeluk bij een droogdok eisen lassers en kraanmachinisten betere maatregelen.",
+    "anker": "industrie",
+    "pictogram": "tandwiel",
+    "voorwaarde": { "na_dag": 150, "kans_per_dag": 0.0007 },
+    "groei_per_dag": 1.5,
+    "deadline_dagen": 55,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -3, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "De werf werkt op half tempo.", "effect": { "stabiliteit_doel": -4, "productie_factor": 0.95, "duur_dagen": 30 }, "gebouw_uit_dagen": 0 }
+    ],
+    "acties": [
+      { "id": "keuring", "naam": "Veiligheidskeuring beloven", "tekst": "Langzamer, maar het vertrouwen keert terug.", "kosten": { "kapitaal": 40 }, "druk": -50, "vertraging_dagen": 10, "effect": {} },
+      { "id": "moderniseren", "naam": "Dok direct vernieuwen", "tekst": "Kost geld, lost het probleem volledig op.", "kosten": { "kapitaal": 115 }, "druk": -100, "effect": { "stabiliteit": 1 } }
+    ],
+    "uitbarsting": {
+      "tekst": "De scheepswerf wordt een maand stilgelegd voor herstel.",
+      "effect": { "stabiliteit": -5, "productie_factor": 0.93, "duur_dagen": 30 },
+      "gebouw_uit_dagen": 30
+    }
+  },
+  {
+    "id": "kade_onrust",
+    "naam": "Geruchten in het havenkwartier",
+    "tekst": "In de hoofdstad zwellen geruchten aan over geheime deals met buitenlandse reders. Op het plein verzamelen zich demonstranten.",
+    "anker": "hoofdstad",
+    "pictogram": "zuil",
+    "voorwaarde": { "na_dag": 180, "kans_per_dag": 0.0007 },
+    "groei_per_dag": 1.6,
+    "deadline_dagen": 55,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -3, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "Het vertrouwen in het eilandbestuur zakt weg.", "effect": { "stabiliteit_doel": -5, "complot": 4, "duur_dagen": 30 } }
+    ],
+    "acties": [
+      { "id": "openheid", "naam": "Havenboeken openbaar maken", "tekst": "Neemt de angel rustig weg.", "kosten": { "kapitaal": 45 }, "druk": -55, "vertraging_dagen": 10, "effect": { "complot": -2 } },
+      { "id": "toespraak", "naam": "Uitzending op de eilandomroep", "tekst": "Snel effect via je eigen omroep.", "kosten": { "kapitaal": 70 }, "vereist_gebouw": "omroep", "druk": -90, "effect": { "stabiliteit": 1 } },
+      { "id": "afzetten", "naam": "Plein laten ontruimen", "tekst": "De rust keert terug, maar de argwaan groeit.", "kosten": { "kapitaal": 60 }, "vereist_gebouw": "politie", "druk": -80, "effect": { "stabiliteit": -2, "complot": 3 } }
+    ],
+    "uitbarsting": {
+      "tekst": "Het wantrouwen slaat over op de hele hoofdstad.",
+      "effect": { "stabiliteit": -6, "complot": 8, "duur_dagen": 30 }
+    }
+  }
+]

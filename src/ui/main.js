@@ -17,6 +17,8 @@ import { toonHuis, gekozenDoctrine, doctrineKort, rivaalInstelling } from './hui
 import { extraEffectTekst, keuzeKnop } from './dilemma.js';
 import { cyberBlok, cyberTrede } from './cyber.js';
 import { verbouwBlok, sloopplaatsBlok } from './verbouwpaneel.js';
+import { doorbrakenBlok } from './doorbraken.js';
+import { specEffect, doorbraakEffect } from '../engine/doorbraken.js';
 import { brandhaardBlok, brandhaardBij } from './brandhaard.js';
 import { maakKrant } from './krant.js';
 import { verkeerBlok } from './verkeerblok.js';
@@ -429,7 +431,8 @@ document.addEventListener('pointerdown', (e) => {
   tutorialEvent('actie', { actie: d.actie, id: d.id });
   switch (d.actie) {
     case 'bouw': if (opLade()) naEchteTik(e, b, () => bouwlade.auto(d.id)); else geef({ type: 'bouw', gebouw: d.id }); break; // C16b: telefoon eerst het voorbeeld
-    case 'verbouw': geef({ type: 'verbouw', tegel: +d.tegel }); break;
+    case 'verbouw': geef({ type: 'verbouw', tegel: +d.tegel, ...(d.keuze ? { keuze: d.keuze } : {}) }); break;
+    case 'doorbraak': geef({ type: 'doorbraak', id: d.id }); break;
     case 'sloop': sloopTik(+d.tegel); break; // twee tikken binnen 4 s (C15c)
     case 'plaats': if (opLade()) naEchteTik(e, b, () => { if (ui.bouwModus === d.id) stopBouwModus(); else bouwlade.kies(d.id); }); else if (ui.bouwModus === d.id) stopBouwModus(); else startBouwModus(d.id); break;
     case 'hefboom': geef({ type: 'hefboom', actie: d.id, doel: d.doel != null ? +d.doel : ui.sel }); break;
@@ -705,6 +708,7 @@ function renderEconomie() {
     <div><span class="l">Arbeid L</span><span class="w">${c.L.toFixed(1)}</span></div>
     <div><span class="l">Inkomen / dag</span><span class="w ${c.inkomen >= 0 ? 'goed' : 'slecht'}">${plus(c.inkomen)}</span></div>
   </div>`);
+  zet('doorbraken', doorbrakenBlok(s, { esc, meter }));
 
   // Balans
   const b = s.balans;
@@ -1275,6 +1279,8 @@ function metDoctrine(lijst, state, c, veld) {
     ['Regime', regimeVan(state, c)?.effecten?.[veld] ?? 0],
     [`Doctrine: ${d?.naam ?? ''}`, d?.effecten?.[veld] ?? 0],
     ['Les van de rivaal', c.rivaalLes ? state.pack.rivaalIndex?.[c.rivaalLes]?.effecten?.[veld] ?? 0 : 0],
+    ['Specialisaties', specEffect(state, c, veld)],
+    ['Doorbraken', doorbraakEffect(state, c, veld)],
   ].filter(([, v]) => v);
   if (!delen.length) return lijst.filter(([n]) => n !== 'Regime');
   const i = lijst.findIndex(([n]) => n === 'Regime');

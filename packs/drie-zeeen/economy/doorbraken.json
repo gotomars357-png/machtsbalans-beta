@@ -1,0 +1,67 @@
+[
+  {
+    "id": "slim_stroomnet",
+    "naam": "Slim stroomnet",
+    "icoon": "⚡",
+    "pijler": "Economie",
+    "dagen": 25,
+    "vanaf_dag": 30,
+    "kosten": { "kapitaal": 220, "grondstoffen": 35 },
+    "kort": "18% minder stroomverlies en +4% productiviteit.",
+    "voordeel": "18% minder energieverbruik van je economie, +4% productiviteit.",
+    "keerzijde": "Digitaal netwerk: +25% gevoeliger voor cyberaanvallen (bouw een cybercentrum als tegenzet).",
+    "effecten": { "energie_korting": 0.18, "productiviteit": 0.04, "cyber_kwetsbaarheid": 0.25 }
+  },
+  {
+    "id": "satelliet_tv",
+    "naam": "Satelliet-tv & wereldzender",
+    "icoon": "🛰",
+    "pijler": "Media & invloed",
+    "dagen": 30,
+    "vereist_gebouw": "omroep",
+    "kosten": { "kapitaal": 260, "chips": 8 },
+    "kort": "Media-acties in het buitenland zijn 30% sterker.",
+    "voordeel": "+10 informatiecontrole en +30% sterkere media-invloed en nepnieuws bij andere landen.",
+    "keerzijde": "Wekt argwaan thuis: +12% gevoeliger voor complotten.",
+    "effecten": { "informatiecontrole": 10, "media_kracht": 0.3, "complot_gevoeligheid": 0.12 }
+  },
+  {
+    "id": "slimme_havens",
+    "naam": "Geautomatiseerde havens",
+    "icoon": "⚓",
+    "pijler": "Handel & bouw",
+    "dagen": 30,
+    "vanaf_dag": 60,
+    "kosten": { "kapitaal": 280, "grondstoffen": 40, "chips": 6 },
+    "kort": "+22% handelsinkomsten en 10% goedkoper bouwen.",
+    "voordeel": "+22% inkomsten uit handel en 10% korting op bouwen en verbouwen.",
+    "keerzijde": "Open economie: leger 6% duurder en +8% vatbaarder voor geruchten.",
+    "effecten": { "handel_bonus": 0.22, "bouw_korting": 0.1, "leger_korting": -0.06, "complot_gevoeligheid": 0.08 }
+  },
+  {
+    "id": "deepfake_filter",
+    "naam": "Deepfake- & cyberfilter",
+    "icoon": "🛡",
+    "pijler": "Weerbaarheid",
+    "dagen": 28,
+    "vanaf_dag": 60,
+    "kosten": { "kapitaal": 250, "chips": 10 },
+    "kort": "Sterke weerbaarheid tegen nepnieuws, complotten en cyber.",
+    "voordeel": "+8 weerbaarheid, +1,5 cyberverdediging en 20% minder vatbaar voor complotten.",
+    "keerzijde": "Strenge digitale controle remt de vrije groei iets: −2% productiviteit en −5% handel.",
+    "effecten": { "weerbaarheid": 8, "cyberverdediging": 1.5, "complot_gevoeligheid": -0.2, "productiviteit": -0.02, "handel_bonus": -0.05 }
+  },
+  {
+    "id": "luchtafweer",
+    "naam": "Geïntegreerde luchtafweer",
+    "icoon": "🎯",
+    "pijler": "Leger & afschrikking",
+    "dagen": 32,
+    "vanaf_dag": 90,
+    "kosten": { "kapitaal": 300, "grondstoffen": 45, "chips": 8 },
+    "kort": "Drones doen 35% minder schade; leger sterker en goedkoper.",
+    "voordeel": "Vijandelijke drones doen 35% minder schade, +6 strijdbereidheid en 12% goedkoper leger.",
+    "keerzijde": "Militaire nadruk schrikt handel af en drukt het vertrouwen: −2,5 stabiliteit en −6% handel.",
+    "effecten": { "luchtafweer": 0.35, "moraal": 6, "leger_korting": 0.12, "stabiliteit": -2.5, "handel_bonus": -0.06 }
+  }
+]

@@ -19,10 +19,14 @@ import { mediaTick, voerMediaActieUit, voerOvernameUit } from './media.js';
 import { initContracten, contractenTick, voerContractUit, contractenAfdruk, aiContractenTick } from './contracten.js';
 import { voerCyberUit, cyberTick } from './cyber.js';
 import { brandhaardenTick, voerBrandhaardActieUit, brandhaardenAfdruk } from './brandhaarden.js';
-import { actieveVerbouw, verbouwTick, voerVerbouwUit, voerSloopUit, heeftSloop, sloopOpruim, verbouwAfdruk } from './verbouw.js';
+import {
+  actieveVerbouw, verbouwTick, voerVerbouwUit, voerSloopUit, heeftSloop, sloopOpruim, verbouwAfdruk,
+  verbouwEffectFactor, verbouwVerbruikFactor, verbouwOnderhoudFactor,
+} from './verbouw.js';
 import { gebiedCentra, gebiedVan, voerBouwrijUit, bouwrijTick, bouwrijAfdruk } from './gebieden.js';
 import { voerMarktUit, marktTick, marktAfdruk, verkoopStart, verkoopOverschot } from './markt.js'; // C18a
 import { bijsturingTick, bijsturingAfdruk, bijsturingFactor, meegroeiendAan, kennisDiffusie, welvaartTrek, stelSpeelstijlIn, vgRij, mgWaarde } from './bijsturing.js'; // C18c + adaptief niveau
+import { specialisatieVan, berekenSpecEffecten, voerDoorbraakUit, doorbraakTick, doorbraakAfdruk } from './doorbraken.js';
 
 export const MOEILIJKHEID = {
   makkelijk: { econ: 0.93, invloed: 0.6, oorlog: 0.2, naam: 'Makkelijk' },
@@ -208,22 +212,24 @@ export function herbereken(state, c) {
   for (const p of c.plaatsingen) {
     p.eff = (p.uit ?? 0) > state.dag ? 0 : rendement(state, c, p.g, p.t, nodes); // uitgevallen door een cyberaanval
     if (p.niveau > 1 || p.verbouw) {
-      // Verbouwd (C15c): meer effect per niveau; tijdens de verbouwing halve kracht. effBasis is voor de tekening.
+      // Verbouwd (C15c) + specialisaties: meer effect per niveau; tijdens de verbouwing halve kracht. effBasis is voor de tekening.
       const n = p.niveau ?? 1;
-      const fn = V.effect[n - 1];
+      const sp = p.keuze ? specialisatieVan(state, p.g, p.keuze) : null;
+      const fn = verbouwEffectFactor(V, n, sp);
       if (fn !== 1) p.eff *= fn;
       if (p.verbouw) { p.effBasis = p.eff; p.eff *= V.tijdens; } else delete p.effBasis;
       if (n > 1) {
         extraVerbruik ??= {};
         extraOnderhoud ??= {};
-        extraVerbruik[p.g] = (extraVerbruik[p.g] || 0) + V.verbruik[n - 1] - 1;
-        extraOnderhoud[p.g] = (extraOnderhoud[p.g] || 0) + V.onderhoud[n - 1] - 1;
+        extraVerbruik[p.g] = (extraVerbruik[p.g] || 0) + verbouwVerbruikFactor(V, n, sp) - 1;
+        extraOnderhoud[p.g] = (extraOnderhoud[p.g] || 0) + verbouwOnderhoudFactor(V, n, sp) - 1;
       }
     }
     c.effSom[p.g] = (c.effSom[p.g] || 0) + p.eff;
   }
   c.extraVerbruik = extraVerbruik;
   c.extraOnderhoud = extraOnderhoud;
+  berekenSpecEffecten(state, c);
 }
 
 export function tegelStatus(state, landIdx, gebouwId, t, nodes) {
@@ -359,7 +365,8 @@ function economieTick(state, c, schok) {
     for (const [r, v] of Object.entries(g.productie || {})) gross[r] = (gross[r] || 0) + ne * v * prodMult(r, g);
     for (const [r, v] of Object.entries(g.verbruik || {})) vraag[r] = (vraag[r] || 0) + (n + (c.extraVerbruik?.[g.id] ?? 0)) * v;
   }
-  const eEcon = c.Y * M.energie_per_productie;
+  const eKorting = regimeEffect(state, c, 'energie_korting');
+  const eEcon = eKorting ? c.Y * M.energie_per_productie * (1 - Math.min(0.5, eKorting)) : c.Y * M.energie_per_productie;
   const fEcon = c.L * M.voedsel_per_inwoner;
   vraag[R.energie] = (vraag[R.energie] || 0) + eEcon;
   vraag[R.voedsel] = (vraag[R.voedsel] || 0) + fEcon;
@@ -501,6 +508,7 @@ function economieTick(state, c, schok) {
   }
   c.bouw = c.bouw.filter((b) => b.klaar > state.dag);
   if (verbouwTick(state, c)) klaar = true;
+  doorbraakTick(state, c);
   if (klaar) herbereken(state, c);
 
 }
@@ -756,7 +764,8 @@ export function applyOrder(state, o) {
   if (!state.landen[s]) return { ok: false, reden: `Onbekend land '${o.land}'.` };
   switch (o.type) {
     case 'bouw': return bouw(state, s, o.gebouw, o.tegel);
-    case 'verbouw': return voerVerbouwUit(state, s, +o.tegel);
+    case 'verbouw': return voerVerbouwUit(state, s, +o.tegel, o.keuze ?? null);
+    case 'doorbraak': return voerDoorbraakUit(state, s, o.id);
     case 'bouwrij': return voerBouwrijUit(state, s, o); // C17c
     case 'markt': return voerMarktUit(state, s, o, opslagMax); // C18a
     case 'speelstijl': return stelSpeelstijlIn(state, s, o.stijl); // adaptief niveau
@@ -1037,5 +1046,5 @@ export function vingerafdruk(state) {
   const leger = state.eenheden.map((u) => `${u.id}:${u.t}:${u.hp.toFixed(2)}`).join(',');
   const regimes = state.landen.map((c) => c.regime[0]).join('');
   const keten = state.eventKeten.length ? `#k${state.eventKeten.map((k) => `${k.id}@${k.dag}@${k.land}`).join(',')}` : '';
-  return `${state.dag}#${state.rng}#${parts.join(';')}#${leger}#${state.oorlogen.length}#${regimes}#${state.kolonies.length}${contractenAfdruk(state)}${keten}${brandhaardenAfdruk(state)}${verbouwAfdruk(state)}${bouwrijAfdruk(state)}${marktAfdruk(state)}${bijsturingAfdruk(state)}`;
+  return `${state.dag}#${state.rng}#${parts.join(';')}#${leger}#${state.oorlogen.length}#${regimes}#${state.kolonies.length}${contractenAfdruk(state)}${keten}${brandhaardenAfdruk(state)}${verbouwAfdruk(state)}${bouwrijAfdruk(state)}${marktAfdruk(state)}${bijsturingAfdruk(state)}${doorbraakAfdruk(state)}`;
 }

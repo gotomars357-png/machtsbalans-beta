@@ -30,14 +30,14 @@ const tril = (ms) => {
   } catch { /* niets */ }
 };
 
-const AKKOORD_ORDERS = { hefboom: 1, markt: 1, bouwrij: 1, brandhaard: 1, campagne: 1, hervorming: 1, contract_aanbod: 1, contract_actie: 1, train: 1 };
+const AKKOORD_ORDERS = { hefboom: 1, markt: 1, bouwrij: 1, brandhaard: 1, campagne: 1, hervorming: 1, contract_aanbod: 1, contract_actie: 1, train: 1, verbouw: 1 };
 window.addEventListener('order', (e) => {
   try {
     const d = e.detail;
     if (!d) return;
     if (!d.ok) { geluid.speel('weiger', { gain: 0.6 }); return; }
     const type = d.order?.type;
-    if (type === 'aansluiting' || type === 'ultimatum') { geluid.speel('mijlpaal'); tril(14); }
+    if (type === 'aansluiting' || type === 'ultimatum' || type === 'doorbraak') { geluid.speel('mijlpaal'); tril(14); }
     else if (type === 'vrede') { geluid.speel('ping_vrede'); tril(12); }
     else if (AKKOORD_ORDERS[type]) { geluid.speel('akkoord'); tril(10); }
     else if (type === 'bouw') tril(10);
