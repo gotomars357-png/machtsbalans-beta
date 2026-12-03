@@ -30,7 +30,9 @@ import { maakBewaren, STIL_ELKE_DAGEN } from './bewaren.js'; // C17a: stil bewar
 import { maakGebieden } from './gebieden.js'; // C17c: gebiedenknop, bouwen in het bekeken gebied, Bouw zoals thuis
 import { maakWijzer } from './wijzer.js'; // C17b: af en toe een aanwijzing met "Ga erheen"
 import { maakHulpknop } from './hulpknop.js'; // C18b: het vraagteken met de beste stap
-import { machtsbalansRegel, bijsturingWissels } from '../engine/bijsturing.js'; // C18c: Meegroeiend (leest alleen)
+import { maakMomentum } from './momentum.js'; // micro-mijlpalen en viermomenten (leest alleen)
+import { maakKwaliteit } from './kwaliteit.js'; // C19: lichte stand (Menu → Beeld) en zuinige pauzelus
+import { machtsbalansRegel, bijsturingWissels, speelstijlLijst, speelstijlUitleg } from '../engine/bijsturing.js'; // C18c + niveau: Meegroeiend (leest alleen)
 import * as leren from './leren.js'; // C16d: lokaal speelverslag, pulskaartje en afhaakvraag (alleen lezen, nooit orders)
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -64,9 +66,11 @@ const zichtbaar = (sel) => { const el = document.querySelector(sel); return !!el
 const krant = maakKrant({
   openModal: (html, bind) => openModal(html, bind),
   sluitModal: () => sluitModal(),
-  magTonen: () => !ui.modal && !zichtbaar('#context') && !zichtbaar('#voertuig'),
+  magTonen: () => !ui.modal && !zichtbaar('#context') && !zichtbaar('#voertuig') && !onderpaneel.huidig() && !document.body.classList.contains('hk-gloed-actief'),
   startVrij: () => !ui.tutorial || ui.tutorial.idx >= 1,
 });
+const kwaliteit = maakKwaliteit({ toast: (...a) => toast(...a) }); // C19: alleen weergave
+kwaliteit.bindInvoer();
 const evenwicht = maakEvenwicht({ ui }); // C16a: evenwichtsbalk en oplosser-kaartje (src/ui/evenwicht.js)
 zetOrderBron(() => ui.state); // C16b: het ordersignaal leest de spelstand voor 'bouwfeedback'
 const bewaren = maakBewaren({ ui, sim, laadSpel: (o, opt) => laadSpel(o, opt), zetTempo: (t) => zetTempo(t), zetTab: (t) => zetTab(t), toast: (...a) => toast(...a), naarStart: () => naarStart() }); // C17a
@@ -154,10 +158,12 @@ function leesInstellingen() {
     // Rivalen met geheugen (C14): de engine kent alleen deze lijst, nooit het Huis of localStorage.
     rivalen: $('#opt-rivalen').checked ? rivaalInstelling(ui.gekozenPack?.pack) : [],
     groei: true, // C18a: lagere grondstofprijs, wereldmarkt en verkoop van overschot (altijd aan in een nieuw potje)
-    meegroeiend: $('#opt-meegroeiend').checked, // C18c: wie ver voorstaat, krijgt meer tegenwind
+    meegroeiend: $('#opt-speelstijl').value !== 'vast', // C18c: de wereld bestuurt zich bij naar jouw tempo en stand
+    speelstijl: $('#opt-speelstijl').value, // niveau: rustig, meegroeiend, scherp of vast
   };
 }
 
+$('#opt-speelstijl').onchange = () => { $('#speelstijl-uitleg').textContent = speelstijlUitleg($('#opt-speelstijl').value); };
 $('#start-knop').onclick = () => startSpel(ui.gekozenPack.pack, leesInstellingen());
 $('#opt-rivalen').onchange = () => toonHuis(ui.gekozenPack?.pack, ui.gekozenLand);
 
@@ -332,13 +338,16 @@ for (const b of document.querySelectorAll('[data-tempo]')) b.onclick = () => zet
 let laatste = performance.now();
 let acc = 0;
 let laatsteUI = 0;
+let laatsteTeken = 0, simMsVorig = 0, vorigVol = false; // C19: zuinige pauzelus en de beeldtijd voor de lichte stand
 function frame(now) {
   const dt = Math.min(0.25, (now - laatste) / 1000);
   laatste = now;
   const s = ui.state;
+  let simMs = 0;
   if (s && ui.tempo > 0 && !ui.modal && !s.uitkomst) {
     acc += dt * ui.tempo;
     let n = 0;
+    const sim0 = performance.now();
     while (acc >= 1 && n < 20) {
       acc -= 1;
       n += 1;
@@ -346,11 +355,21 @@ function frame(now) {
       if (!sim.stapDag(s) && s.replay && !s.replay.length) { zetTempo(0); break; }
       if (s.dag % AUTO_INTERVAL === 0 && ui.autoDag !== s.dag) { ui.autoDag = s.dag; autoOpslaan(); }
     }
-    if (n) ui.dirty = true;
+    if (n) { ui.dirty = true; simMs = performance.now() - sim0; }
   }
   if (s) {
     try {
-      ui.kaart?.teken(dt, ui.modal || s.uitkomst ? 0 : ui.tempo, ui.tempo > 0 && !ui.modal ? Math.min(1, acc) : 1);
+      const k = ui.kaart, tempoNu = ui.modal || s.uitkomst ? 0 : ui.tempo;
+      // C19: op pauze en met een stilstaande kaart hooguit 10 (straatleven: 20) beelden per seconde; elke aanraking wekt hem weer
+      if (k && kwaliteit.trap() !== k.kwTrap) k.zetKwaliteit(kwaliteit.trap());
+      const wacht = k ? kwaliteit.wacht(now, { pauze: tempoNu === 0, kaart: k }) : 0;
+      if (!k || wacht === 0 || now - laatsteTeken >= wacht) {
+        const dtTeken = wacht === 0 ? dt : Math.min(0.25, (now - laatsteTeken) / 1000);
+        if (wacht === 0 && vorigVol) kwaliteit.meet(now - laatsteTeken - simMsVorig); // alleen na een beeld op volle snelheid
+        vorigVol = wacht === 0;
+        laatsteTeken = now;
+        ui.kaart?.teken(dtTeken, tempoNu, ui.tempo > 0 && !ui.modal ? Math.min(1, acc) : 1);
+      }
     } catch (err) {
       // Een tekenfout mag de simulatie nooit stilzetten.
       if (!ui.tekenfout) { ui.tekenfout = true; console.error(err); }
@@ -368,6 +387,7 @@ function frame(now) {
       ui.dirty = false;
     }
   }
+  simMsVorig = simMs;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -437,6 +457,7 @@ document.addEventListener('pointerdown', (e) => {
     case 'brandhaard': geef({ type: 'brandhaard', id: +d.doel, actie: d.id }); break;
     case 'krant-editie': krant.openEditie(+d.id); break;
     case 'krant-aan': krant.zetAan(true); ui.dirty = true; renderUI(); break;
+    case 'speelstijl': geef({ type: 'speelstijl', stijl: d.id }); break; // niveau: de speelstijl wisselen tijdens het spel
     // C16a: chip of meter opent het oplosser-kaartje. Bij aanraken pas op een echte tik (de chiprij en het kaartje
     // scrollen op de telefoon: wie veegt, opent niets).
     case 'evenwicht': naEchteTik(e, b, () => evenwicht.wissel(d.id, b)); break;
@@ -1471,7 +1492,7 @@ function renderInvloed() {
       for (const e of P.acties.escalatie) {
         if (e.type === 'cyber' && e.beschikbaar !== false) { h += cyberTrede(s, t, e, { esc, kostenTekst }); continue; }
         const open = e.beschikbaar !== false;
-        const st = open ? sim.escalatieStatus(s, s.speler, t.idx, e) : { ok: false, reden: 'Nog niet in dit prototype.' };
+        const st = open ? sim.escalatieStatus(s, s.speler, t.idx, e) : { ok: false, reden: 'Nog niet beschikbaar in deze versie.' };
         const kans = e.ontdekkans ? `, ${pct(e.ontdekkans)} kans dat het uitkomt` : '';
         const cb = (s.casusBelli[`${s.spelerBlok}|${leger.partij(s, t)}`] ?? -1) > s.dag;
         const effect = !open ? '' : e.type === 'oorlog'
@@ -1480,7 +1501,7 @@ function renderInvloed() {
           : e.type === 'complot' ? `complotdruk +${e.complot} (minder bij weerbare landen)${kans}`
           : `doel −${Math.abs(e.doel_stabiliteit ?? 0)} stabiliteit, derden ${e.derden_loyaliteit ?? 0} loyaliteit${kans}`;
         h += `<div class="trede ${open ? '' : 'dicht'}"><span class="nr">${e.trede}</span><b>${esc(e.naam)}</b>
-          ${open ? `<button class="knop klein" data-actie="escalatie" data-id="${esc(e.id)}" ${st.ok ? '' : 'disabled'} title="${esc(st.reden ?? '')}">${kostenTekst(sim.actieKosten(s, e, t))}</button>` : '<span class="pil">vertical slice</span>'}
+          ${open ? `<button class="knop klein" data-actie="escalatie" data-id="${esc(e.id)}" ${st.ok ? '' : 'disabled'} title="${esc(st.reden ?? '')}">${kostenTekst(sim.actieKosten(s, e, t))}</button>` : '<span class="pil">later</span>'}
           <span class="sub">${esc(e.beschrijving ?? '')} ${effect ? `<br>${effect}` : ''}${st.ok && st.sprong ? '<br><span style="color:var(--accent)">Sprong: dubbele politieke kosten.</span>' : ''}${open && !st.ok ? `<br><span class="slecht">${esc(st.reden)}</span>` : ''}</span></div>`;
       }
       const de = P.acties.deescalatie;
@@ -1551,6 +1572,10 @@ function renderBlokken() {
   }
   const mb = machtsbalansRegel(s); // C18c: Meegroeiend en de aftelling
   if (mb) h += `<p class="machtsbalans" style="font-size:13px;margin:8px 0 0;padding:6px 8px;border-left:3px solid var(--accent);background:rgba(255,255,255,.04)">${esc(mb)}</p>`;
+  const stijlen = speelstijlLijst(s); // niveau: de speelstijl is altijd zichtbaar en te wisselen (ook in een replay alleen kijken)
+  const nu = stijlen.find((x) => x.actief);
+  h += `<div class="speelstijl" style="margin:8px 0 0"><div class="zacht" style="font-size:12px">Speelstijl: <b>${esc(nu?.naam ?? '')}</b>. ${esc(nu?.uitleg ?? '')}</div>`
+    + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${stijlen.map((x) => `<button type="button" class="knop klein ${x.actief ? 'actief' : ''}" data-actie="speelstijl" data-id="${esc(x.id)}" style="min-height:44px" aria-pressed="${x.actief}">${esc(x.naam)}</button>`).join('')}</div></div>`;
   h += `<p class="zacht" style="font-size:12px;margin:8px 0 0">Einde van de tijdlijn op dag ${V.dag_limiet} (nog ${Math.max(0, V.dag_limiet - s.dag)} dagen). Dan wint het blok met het grootste aandeel.</p></section>`;
   zet('overwinning', h);
 }
@@ -1710,15 +1735,25 @@ function toonIntro() {
   const P = s.pack;
   const c = speler();
   const fase = P.verhaal.fasen[s.faseIdx];
+  const smal = window.matchMedia('(max-width: 600px)').matches;
+  const win = (P.verhaal.overwinning || []).map((o) => esc(o.naam)).join(', ');
+  const stappen = smal
+    ? `<ul class="intro-lijst">
+        <li><span class="il-ico" aria-hidden="true">🔨</span><span><b>Bouwen:</b> tik linksonder op Bouwen en bevestig met <b>✓</b> op een groen vakje.</span></li>
+        <li><span class="il-ico" aria-hidden="true">?</span><span><b>Hulp:</b> het <b>?</b> rechts licht goud op als je achter raakt — tik voor de beste volgende stap.</span></li>
+        <li><span class="il-ico" aria-hidden="true">🏛</span><span><b>Kaart &amp; chips:</b> tik op hoofdsteden, gebouwen of een oranje chip bovenin om direct bij te sturen.</span></li>
+      </ul>`
+    : `<ul class="intro-lijst">
+        <li><span class="il-ico" aria-hidden="true">🔨</span><span><b>Economie is de motor:</b> bouw via Economie op groene vakjes; energie voedt industrie, chips versnellen technologie.</span></li>
+        <li><span class="il-ico" aria-hidden="true">?</span><span><b>Hulp &amp; koers:</b> de doelbalk bovenin en het <b>?</b> rechts tonen altijd een kansrijke volgende stap.</span></li>
+        <li><span class="il-ico" aria-hidden="true">🏛</span><span><b>Handel op de kaart:</b> klik hoofdsteden, gebouwen en chips bovenin voor invloed, media en leger.</span></li>
+      </ul>
+      <p class="zacht" style="font-size:12px">Spatie = pauze · 1–4 = tempo · scrollen = zoomen · H = thuis · W = wereld · Esc = annuleren.</p>`;
   openModal(`<h2>${esc(P.meta.naam)} · ${esc(blokNaam(c.blok))}</h2><div class="titel">Je leidt ${esc(c.naam)}</div>
     <p>${esc(fase?.tekst ?? '')}</p>
-    <p style="font-size:13px">Economie is de motor: energie voedt industrie, chips voeden technologie, technologie verhoogt productiviteit overal.
-    Invloed en druk kosten geld en loyaliteit. Wie te vroeg escaleert, verliest van binnenuit.</p>
-    <p style="font-size:13px"><b>Winnen:</b> ${(P.verhaal.overwinning || []).map((o) => esc(o.naam)).join(', ')}. <b>Verliezen:</b> een rivaal wint, of je regering valt.</p>
-    <p style="font-size:13px"><b>Bouwen:</b> kies in het paneel Economie een gebouw en klik op <i>Plaats</i>. De kaart zoomt in op je land; groene vakjes geven vol rendement. Mijnen kunnen alleen op bergen, landbouw op vlaktes, havens aan de kust. Hoe verder van je hoofdstad of een depot, hoe minder een gebouw oplevert.</p>
-    <p style="font-size:13px"><b>Samenleving en leger:</b> in het tabblad <i>Volk</i> bouw je woningen, scholen, zorg, orde en media, en stuur je je bevolking met campagnes. In <i>Leger</i> leid je eenheden op. Klik een eenheid (of druk A), rechtsklik op de kaart om te verplaatsen. Oorlog verklaar je via de escalatieladder, vanaf de fase Beslissen.</p>
-    <p class="zacht" style="font-size:12px">Spatie = pauze · 1–4 = tempo · scrollen = zoomen · slepen = verschuiven · shift+slepen = eenheden selecteren · H = eigen land · W = wereld · Esc = annuleren.</p>
-    <div class="keuzes"><button class="knop primair" id="begin">Begin op 1×</button></div>`, (el) => {
+    ${stappen}
+    <p style="font-size:13px"><b>Winnen:</b> ${win}. <b>Verliezen:</b> een rivaal wint, of je regering valt.</p>
+    <div class="keuzes"><button class="knop primair" id="begin">${smal ? 'Speel (1×)' : 'Begin op 1×'}</button></div>`, (el) => {
     el.querySelector('#begin').onclick = () => { sluitModal(); zetTempo(1); };
   });
 }
@@ -1740,7 +1775,8 @@ function toonMenu() {
       <button class="knop" id="m-replay">Replay downloaden</button>
       <button class="knop" id="m-start">Terug naar startscherm</button>
       <button class="knop primair" id="m-verder">Verder spelen</button>
-    </div>${wijzer?.menuHtml() ?? ''}${leren.menuHtml()}`, (el) => {
+    </div>${wijzer?.menuHtml() ?? ''}${kwaliteit.menuHtml()}${leren.menuHtml()}`, (el) => {
+    kwaliteit.bindMenu(el);
     wijzer?.bindMenu(el);
     leren.bindMenu(el);
     el.querySelector('#m-opslaan').onclick = slaOp;
@@ -2161,11 +2197,13 @@ function toast(tekst, soort = 'info', ping = null) {
 // Doelbalk, bijna klaar en sessie-overzicht (src/ui/doelen.js): leest alleen, geeft geen orders.
 const doelbalk = maakDoelen({ ui, zetTab, selecteer });
 const wijzer = maakWijzer({ ui, bouwlade, gebieden, evenwicht, doelbalk, startBouwModus, zetTab }); // C17b
-maakHulpknop({ ui, wijzer, doelbalk, evenwicht, bouwlade, gebieden, zetTab, selecteer, onderpaneel, toast: (...a) => toast(...a) }); // C18b
+const hulpknop = maakHulpknop({ ui, wijzer, doelbalk, evenwicht, bouwlade, gebieden, krant, zetTab, selecteer, onderpaneel, toast: (...a) => toast(...a) }); // C18b
+doelbalk.zetHulpAdvies(() => hulpknop?.aanrader?.() ?? null);
+const momentum = maakMomentum({ ui, onderpaneel, doelbalk });
 maakBouwfeedback(ui, { toast }); // C16c: toast, zwevend label en camera na elke geslaagde bouwopdracht
 
 // Handig bij playtests en debuggen vanuit de console.
-window.machtsbalans = { ui, sim, krant, bewaren, gebieden, wijzer };
+window.machtsbalans = { ui, sim, krant, bewaren, gebieden, wijzer, momentum };
 
 // Installeerbare webapp: de service worker houdt het spel offline speelbaar.
 if ('serviceWorker' in navigator && window.isSecureContext) {

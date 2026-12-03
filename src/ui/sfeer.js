@@ -319,6 +319,7 @@ function waas(K, r, g, b, a) {
 
 export class SfeerLaag {
   constructor() {
+    this.licht = false; // C19: lichte stand (kwaliteit.js): geen wolkenschaduw, mist, smog, flarden, regen en sneeuw
     this.state = null;
     this.geo = null;
     this.sprites = null;
@@ -739,6 +740,9 @@ export class SfeerLaag {
 
   // ---------- grondniveau ----------
 
+  // C19: de lichte stand (zetKwaliteit in map.js).
+  zetLicht(aan) { this.licht = !!aan; }
+
   tekenGrond(c, view, sc, nu, frac = 1) {
     const s = view.state;
     if (!s || !view.geo || !view.w) return;
@@ -756,9 +760,9 @@ export class SfeerLaag {
     if (z >= 2.5) this.telZicht(); // de mist (vanaf 2,5) dunt ook uit met zichtFactor: anders rekent hij met die van een vorig beeld
     c.save();
     if (z >= 2.8) this.tekenRijp(c, st, z);
-    if (z >= 2.4) this.tekenSchaduwen(c, st, z);
-    if (z >= 2.5) this.tekenMist(c, st, nu, smooth(2.5, 3.5, z) * rust);
-    if (z >= 2.6 && z < 9) this.tekenSmog(c, st, smooth(2.6, 3.4, z) * (1 - smooth(6.5, 9, z)) * rust);
+    if (z >= 2.4 && !this.licht) this.tekenSchaduwen(c, st, z);
+    if (z >= 2.5 && !this.licht) this.tekenMist(c, st, nu, smooth(2.5, 3.5, z) * rust);
+    if (z >= 2.6 && z < 9 && !this.licht) this.tekenSmog(c, st, smooth(2.6, 3.4, z) * (1 - smooth(6.5, 9, z)) * rust);
     if (z >= 3) this.tekenGlinster(c, st, nu, smooth(3, 4, z));
     if (z >= 3 && st.windKracht > 0.45) this.tekenVlagen(c, st, nu, smooth(3, 4, z));
     if (z >= 4.5 && st.regen > 0.04) this.tekenKringen(c, st, nu, smooth(4.5, 5.5, z));
@@ -1412,10 +1416,10 @@ export class SfeerLaag {
     if (z < 2.6) this.tekenStreep(c, st, nu, 1 - smooth(1.8, 2.6, z));
     if (z >= 3 && st.gouden > 0.05) this.tekenStralen(c, st, smooth(3, 4.5, z));
     if (st.nacht > 0.05) this.tekenMaanpad(c, st, nu);
-    if (z >= 4) this.tekenFlarden(c, view, st, nu, smooth(4, 5.5, z) * (view.bouwModus ? 0.3 : 1));
+    if (z >= 4 && !this.licht) this.tekenFlarden(c, view, st, nu, smooth(4, 5.5, z) * (view.bouwModus ? 0.3 : 1));
     if (z >= 8.5) this.tekenDeeltjes(c, st, nu, smooth(8.5, 10.5, z));
-    if (z >= 2.4 && st.regen > 0.03) this.tekenRegen(c, st, nu, smooth(2.4, 4, z));
-    if (z >= 2.4 && st.sneeuw > 0.03) this.tekenSneeuw(c, st, nu, smooth(2.4, 4, z), z);
+    if (z >= 2.4 && st.regen > 0.03 && !this.licht) this.tekenRegen(c, st, nu, smooth(2.4, 4, z));
+    if (z >= 2.4 && st.sneeuw > 0.03 && !this.licht) this.tekenSneeuw(c, st, nu, smooth(2.4, 4, z), z);
     if (st.onweer > 0.01) this.tekenBliksem(c, st, nu, z);
     // volle-schermlagen kosten de videokaart een heel beeld aan vulwerk: niet tekenen als ze toch onzichtbaar zijn
     const vignet = 0.2 * smooth(5, 9, z);

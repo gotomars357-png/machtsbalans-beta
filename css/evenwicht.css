@@ -76,11 +76,13 @@ body[data-onderpaneel] .krant-kaart, body[data-onderpaneel] .sessiekaart { displ
   #tempo:not(.open):not(:has(.tut-gloed)) button:not(.actief) { display: none; }
   #topbalk:has(#tempo.open) .datum, #topbalk:has(#tempo .tut-gloed) .datum { display: none; }
   #topbalk:has(#tempo.open) #tempo, #topbalk:has(#tempo .tut-gloed) #tempo { grid-column: 2 / 4; justify-self: end; }
-  /* De chiprij scrolt horizontaal en knipt dus ook verticaal: 6 px ruimte boven en onder (hoek-tag en raakvlak van 44 px), zonder dat de balk hoger wordt. */
-  #resources { grid-column: 1 / -1; grid-row: 2; padding: 6px 0; margin: -6px 0; }
+  /* De chiprij scrolt horizontaal en knipt dus ook verticaal: 6 px ruimte boven en onder (hoek-tag en raakvlak van 44 px), zonder dat de balk hoger wordt. Rechts een zachte scroll-fade zodat niets hard afgesneden lijkt op 390 px. */
+  #resources { grid-column: 1 / -1; grid-row: 2; padding: 6px 18px 6px 0; margin: -6px 0; scroll-padding-inline: 8px;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%); }
   /* Chips: twee regels (waarde boven, trend onder), zodat er zes of zeven naast elkaar passen. */
   #resources .res { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 3px; row-gap: 0; align-items: center;
-    padding: 1px 6px 3px; min-height: 0; height: 34px; box-sizing: border-box; }
+    padding: 1px 5px 3px; min-height: 0; height: 34px; box-sizing: border-box; }
   #resources .res .ico { grid-row: 1 / 3; font-size: 13px; }
   #resources .res .w { font-size: 12px; line-height: 15px; }
   #resources .res .d { font-size: 10px; line-height: 13px; white-space: nowrap; }

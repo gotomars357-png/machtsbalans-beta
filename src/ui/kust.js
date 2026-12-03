@@ -978,11 +978,11 @@ export class KustLaag {
     sch.kiesWindparken(); sch.kiesBooreilanden(); sch.kiesViskwekerijen(); yield { naam: 'windparken' };
     sch.kiesRotsenRollers(); sch.kiesHengelplekken(); yield { naam: 'rotsen' };
     sch.kiesVissershavens(inf); yield { naam: 'vissershavens' };
-    const F = sch.wereld.veer, nv = Math.ceil(F.length / 6), uit = [], PER = 4;
+    const F = sch.wereld.veer, nv = Math.ceil(F.length / 6), uit = [], PER = 1;
     for (let i = 0; i < Math.max(1, nv); i += PER) { sch.kiesVeerstoepen(inf, i, i + PER, uit); yield { naam: 'veerstoepen' }; }
     const ns = sch.wereld.strand.n, B = 6;
     for (let i = 0; i < B; i++) { sch.strandPv(Math.floor((ns * i) / B), Math.floor((ns * (i + 1)) / B)); yield { naam: 'strandpunten' }; }
-    sch.kiesStrand(true);
+    yield* sch.kiesStrandStappen(true);
     return { naam: 'strand', klaar: sch };
   }
 
@@ -1789,6 +1789,10 @@ export class KustLaag {
   }
 
   kiesStrand(pvKlaar = false) {
+    for (const _ of this.kiesStrandStappen(pvKlaar)) { /* in één keer voor kies() */ }
+  }
+
+  *kiesStrandStappen(pvKlaar = false) {
     if (!pvKlaar) this.strandPv();
     const A = this.wereld.strand;
     const pv = this.pv, isDijk = this.isDijk;
@@ -1823,7 +1827,9 @@ export class KustLaag {
         if (!(pv[i - 1] & pv[i] & pv[i + 1] & P_VRIJ) || isDijk[i - 1] || isDijk[i] || isDijk[i + 1]) continue;
         this.richtPerceel(i, pv[i] >> 4, D, merk);
       }
+      if ((k & 3) === 3) yield { naam: 'strand1' };
     }
+    yield { naam: 'strand1' };
     // tweede ronde, nu alle inrichting er staat: lopers, duinpaden en konijnen
     for (let k = 0; k < A.ks.length; k++) {
       const s0 = A.ks[k], m = A.kn[k];
@@ -1866,7 +1872,9 @@ export class KustLaag {
         if (rek) merk.push(rx, ry, 0.4);
         laatst = j;
       }
+      if ((k & 3) === 3) yield { naam: 'strand2' };
     }
+    yield { naam: 'strand2' };
     // zandbanken: vrij van de boten van leven.js en de rest van deze laag
     const banken = [];
     for (const z of this.wereld.zandbanken) {
@@ -1883,6 +1891,7 @@ export class KustLaag {
     this.dijken = dijken;
     this.schapen = Float32Array.from(schaap);
     this.zandbanken = banken;
+    yield { naam: 'strand3' };
     this.strandIngangen();
     // plekken om naartoe te zoomen
     const eerste = (soort) => { for (let j = 0; j < D.length; j += DING) if (D[j] === soort) return j; return -1; };

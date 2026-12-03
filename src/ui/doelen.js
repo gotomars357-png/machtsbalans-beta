@@ -466,6 +466,11 @@ export function bijnaKlaar(s, max = 3) {
     const tekst = g.n > 1 ? `${g.n} eenheden onderweg` : `${g.e?.naam ?? 'Eenheid'} onderweg`;
     uit.push({ id: `pad:${g.doel}`, icoon: g.e?.icoon ?? '➜', tekst, dagen: g.dagen, schatting: true, naar: { tegel: g.doel } });
   }
+  const volgende = P.verhaal?.fasen?.[(s.faseIdx ?? 0) + 1];
+  if (volgende && typeof volgende.vanaf_dag === 'number') {
+    const d = volgende.vanaf_dag - s.dag;
+    if (d > 0 && d <= 25) uit.push({ id: `fase:${volgende.id ?? volgende.naam}`, icoon: '★', tekst: `Fase ${volgende.naam}`, dagen: d, naar: { tab: 'economie' } });
+  }
   return uit.filter((x) => x.dagen >= 0).sort((a, b) => a.dagen - b.dagen || (a.id < b.id ? -1 : 1)).slice(0, max);
 }
 
@@ -563,11 +568,13 @@ export function maakDoelen(api) {
     }
     if (now - st.vernieuwd < VERNIEUW && !el.hidden) return;
     st.vernieuwd = now;
-    const nieuw = kiesMetRust(s, st.rust);
-    // Niet springen tussen doelen: een ander doel pas na een paar seconden. Meteen wisselen mag bij een nieuwe dreiging
-    // en na een bouwdoel (dat verdwijnt zodra je het gebouw hebt geplaatst: de wissel is dan de bevestiging).
+    const advies = api.hulpAdvies?.() ?? null;
+    const nieuw = advies ?? kiesMetRust(s, st.rust);
+    // Niet springen tussen doelen: een ander doel pas na een paar seconden. Meteen wisselen mag bij een nieuwe dreiging,
+    // wanneer ? oplicht met een uitgerekende stap, en na een bouwdoel.
     const oud = st.doel;
     const wissel = !oud || !nieuw || nieuw.id === oud.id || now - st.gekozen > KIES_INTERVAL
+      || !!nieuw.hulp !== !!oud.hulp
       || (nieuw.soort === 'dreiging' && oud.soort !== 'dreiging') || oud.naar?.gebouw;
     if (wissel) {
       if (nieuw?.id !== oud?.id) st.gekozen = now;
@@ -579,9 +586,12 @@ export function maakDoelen(api) {
   function render(el, s) {
     const d = st.doel;
     const bijna = bijnaKlaar(s);
-    const kop = d ? { dreiging: 'Let op', beslissen: 'Nu mogelijk', invloed: 'Volgend doel', versnellen: 'Volgend doel', opbouwen: 'Volgend doel' }[d.soort] ?? 'Volgend doel' : '';
+    const kop = d
+      ? (d.hulp ? (d.stand === 'gevaar' ? 'Let op · ?' : 'Beste stap · ?')
+        : ({ dreiging: 'Let op', beslissen: 'Nu mogelijk', invloed: 'Volgend doel', versnellen: 'Volgend doel', opbouwen: 'Volgend doel' }[d.soort] ?? 'Volgend doel'))
+      : '';
     const v = d?.voortgang == null ? null : Math.max(0, Math.min(1, d.voortgang));
-    const html = (d ? `<button class="db-doel ${d.soort === 'dreiging' ? 'db-dreiging' : d.soort === 'beslissen' ? 'db-kans' : ''}" data-db="doel" title="${esc(`${d.titel}. ${d.waarom}`)}">
+    const html = (d ? `<button class="db-doel ${d.soort === 'dreiging' ? 'db-dreiging' : d.soort === 'beslissen' ? 'db-kans' : ''}${d.hulp ? ' db-hulp' : ''}" data-db="doel" title="${esc(`${d.titel}. ${d.waarom}`)}">
         <span class="db-kop">${kop}</span><span class="db-titel">${esc(d.titel)}</span>
         ${v == null ? '' : `<span class="db-balk"><span style="width:${(v * 100).toFixed(0)}%"></span></span><span class="db-pct">${(v * 100).toFixed(0)}%</span>`}
         <span class="db-waarom">${esc(d.waarom)}</span></button>` : '')
@@ -591,7 +601,7 @@ export function maakDoelen(api) {
     st.html = html;
     el.innerHTML = html;
     const k = el.querySelector('[data-db="doel"]');
-    if (k) k.onclick = () => gaNaar(st.doel?.naar);
+    if (k) k.onclick = () => (st.doel?.hulp && st.doel.open ? st.doel.open() : gaNaar(st.doel?.naar));
     for (const b of el.querySelectorAll('[data-db="bijna"]')) b.onclick = () => gaNaar(bijna[+b.dataset.i]?.naar);
   }
 
@@ -662,5 +672,5 @@ export function maakDoelen(api) {
     k.style.bottom = `${Math.max(8, rond(innerHeight - boven + 6))}px`;
   }
 
-  return { start, tick, gaNaar, huidig: () => st.doel, zetBouwNaar: (f) => { api.bouwNaar = f; } }; // C17b: voor de wijzer
+  return { start, tick, gaNaar, huidig: () => st.doel, zetBouwNaar: (f) => { api.bouwNaar = f; }, zetHulpAdvies: (f) => { api.hulpAdvies = f; } }; // C17b/beleving: wijzer & ?
 }

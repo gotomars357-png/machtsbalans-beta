@@ -13,6 +13,8 @@
   #bouw-knop .bk-tel { position: absolute; top: -4px; right: -6px; min-width: 22px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: #1b1300;
     font: 700 11px/18px var(--mono); text-align: center; }
   #bouw-knop .bk-tel:empty { display: none; }
+  #bouw-knop.heeft-advies::after { content: ''; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--ev-goud, #f0c14a); border: 2px solid #0d141c; box-shadow: 0 0 8px rgba(240,193,74,.7); }
 
   /* De legenda klapt in tot een (i)-knopje naast Bouwen; een tik klapt hem uit. */
   #legenda-knop { display: grid; place-items: center; position: absolute; left: 70px; bottom: 14px; z-index: 5; width: 44px; height: 44px; border-radius: 50%;
@@ -72,7 +74,10 @@
   .pb-nee, .pb-ja { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
   .pb-nee { border: 1px solid var(--lijn); background: #152131; color: var(--tekst); }
   .pb-ja { border: 0; background: var(--goed); color: #062014; font-weight: 700; }
-  .pb-ja:disabled { background: #2a3440; color: #6b7785; cursor: default; }
+  .pb-ja.klaar { box-shadow: 0 0 0 3px rgba(95,211,141,.28), 0 0 14px rgba(95,211,141,.5); animation: pb-klaar 1.6s ease-in-out infinite; }
+  @keyframes pb-klaar { 50% { box-shadow: 0 0 0 5px rgba(95,211,141,.38), 0 0 20px rgba(95,211,141,.7); } }
+  @media (prefers-reduced-motion: reduce) { .pb-ja.klaar { animation: none; } }
+  .pb-ja:disabled { background: #2a3440; color: #6b7785; cursor: default; box-shadow: none; animation: none; }
   .pb-midden { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; }
   .pb-ico { font-size: 22px; }
   .pb-tekst { min-width: 0; font-size: 13px; line-height: 1.3; }

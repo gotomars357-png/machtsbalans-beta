@@ -408,9 +408,9 @@ export class WerkLaag {
     for (let i = 0; i < B * 2; i++) { sch.kiesVelden(Math.floor((n * i) / (B * 2)), Math.floor((n * (i + 1)) / (B * 2))); yield { naam: 'velden' }; }
     const ctx = sch.routesBegin();
     if (!sch.zoekKaart) { sch.maakZoekKaart(); yield { naam: 'zoekkaart' }; }
-    const PER = 12;
+    const PER = 3;
     for (let i = 0; i < sch.velden.length; i += PER) { sch.routesBand(ctx, i, i + PER); yield { naam: 'routes' }; }
-    sch.routesAf(); yield { naam: 'plannen' };
+    yield* sch.routesAfStappen();
     sch.kiesErfritten(); yield { naam: 'erfritten' };
     for (let i = 0; i < B; i++) { sch.kiesBos(Math.floor((n * i) / B), Math.floor((n * (i + 1)) / B)); if (i < B - 1) yield { naam: 'bos' }; }
     return { naam: 'bos', klaar: sch };
@@ -1045,17 +1045,25 @@ export class WerkLaag {
   }
 
   routesAf() {
-    this.plannen();
+    for (const _ of this.routesAfStappen()) { /* in één keer voor kies() */ }
+  }
+
+  *routesAfStappen() {
+    yield* this.plannenStappen();
     const nieuw = new Map();
-    for (const v of this.velden) {
-      if (!v.taken || !v.taken.length || !v.route) continue;
-      const c = { x: v.x, y: v.y, rol: v.rol, olx: v.olx, oly: v.oly, erfT: v.erf ? v.erf.t : -1, ex: v.erf ? v.erf.x : 0, ey: v.erf ? v.erf.y : 0 };
-      for (let i = 0; i < VAST_VELD.length; i++) c[VAST_VELD[i]] = v[VAST_VELD[i]];
-      // welke stukken van de route nu vrij te berijden zijn: die moeten dat bij een volgende keuze nog steeds zijn
-      const vrij = new Uint8Array(v.rn);
-      for (let i = 1; i < v.rn; i++) vrij[i] = this.rijdbaar(v.route[2 * i - 2], v.route[2 * i - 1], v.route[2 * i], v.route[2 * i + 1]) ? 1 : 0;
-      c.vrij = vrij;
-      nieuw.set(v.id, c);
+    const V = this.velden;
+    for (let idx = 0; idx < V.length; idx++) {
+      const v = V[idx];
+      if (v.taken && v.taken.length && v.route) {
+        const c = { x: v.x, y: v.y, rol: v.rol, olx: v.olx, oly: v.oly, erfT: v.erf ? v.erf.t : -1, ex: v.erf ? v.erf.x : 0, ey: v.erf ? v.erf.y : 0 };
+        for (let i = 0; i < VAST_VELD.length; i++) c[VAST_VELD[i]] = v[VAST_VELD[i]];
+        // welke stukken van de route nu vrij te berijden zijn: die moeten dat bij een volgende keuze nog steeds zijn
+        const vrij = new Uint8Array(v.rn);
+        for (let i = 1; i < v.rn; i++) vrij[i] = this.rijdbaar(v.route[2 * i - 2], v.route[2 * i - 1], v.route[2 * i], v.route[2 * i + 1]) ? 1 : 0;
+        c.vrij = vrij;
+        nieuw.set(v.id, c);
+      }
+      if ((idx & 31) === 31 || idx === V.length - 1) yield { naam: 'vorigplan' };
     }
     this.vorigPlan = nieuw;
   }
@@ -1079,6 +1087,10 @@ export class WerkLaag {
   // en de trekkers van één erf rijden nooit tegelijk over hun gedeelde erfweg en route (de volgende wacht een
   // paar dagen). Wie langer dan 25 dagen zou moeten wachten, gaat toch op de geplande dag.
   plannen() {
+    for (const _ of this.plannenStappen()) { /* in één keer voor kies() */ }
+  }
+
+  *plannenStappen() {
     const ritten = [], bezet = [], rel = [];
     const eind = (v, o) => { const T = v.taken; return T[o + 1] + T[o + 2] + T[o + 4] + (T[o] === T_MAAI ? this.naloop(v, T[o + 2]) : 0); };
     const groep = (lijst, metErf) => {
@@ -1120,7 +1132,11 @@ export class WerkLaag {
         v.vrijNa = eind(v, o);
       }
     };
-    for (const e of this.erven) if (e.velden.length) groep(e.velden, true);
+    for (let ei = 0; ei < this.erven.length; ei++) {
+      const e = this.erven[ei];
+      if (e.velden.length) groep(e.velden, true);
+      if ((ei & 7) === 7) yield { naam: 'plannen' };
+    }
     const los = this.losVelden ?? (this.losVelden = []);
     for (const v of this.velden) if (v.taken && v.taken.length && !v.erf) { los.length = 0; los.push(v); groep(los, false); }
     // wat niet meer binnen het jaar af komt, vervalt (soort 0: nooit actief). Valt het ophalen van de balen weg,
@@ -1138,6 +1154,7 @@ export class WerkLaag {
       v.metPers = false;
       for (let o = 0; o < T.length; o += TAAK) if (T[o] === T_PERS || T[o] === T_KPERS) v.metPers = true;
     }
+    yield { naam: 'plannen' };
   }
 
   // Een route over het land van een erf of een weg naar de kopakker van v, als er geen rechte weg is: breedte-eerst

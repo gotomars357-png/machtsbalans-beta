@@ -204,7 +204,8 @@ const V = (t, duur, vorm, f0, f1, gain, filter, attack) => {
 };
 const F = (type, f, q = 0.7) => ({ type, f, q });
 export const KLANKEN = ['tik', 'weiger', 'slecht', 'goed', 'fase', 'oplevering', 'bouwstart', 'ping_oorlog', 'ping_vrede',
-  'ping_verovering', 'ping_verlies', 'ping_brandhaard', 'ping_kolonie', 'inslag', 'tsjilp', 'krekel'];
+  'ping_verovering', 'ping_verlies', 'ping_brandhaard', 'ping_kolonie', 'inslag', 'tsjilp', 'krekel',
+  'mijlpaal', 'akkoord', 'opgelost'];
 const OPLEVER_TONEN = [523.25, 659.25, 783.99, 1046.5];
 const TRANSPOSITIE = [1, 9 / 8, 4 / 3];
 
@@ -286,6 +287,22 @@ export function klankPlan(id, variant, rnd = 0.5, categorie = '') {
     case 'krekel': {
       plan = [];
       for (let i = 0; i < 4; i++) plan.push(V(i * 0.036, 0.018, 'sine', 4300, 4300, 0.4, null, 0.003));
+      break;
+    }
+    case 'mijlpaal': {
+      const T = [523.25, 659.25, 783.99, 1174.66];
+      plan = T.map((f, i) => V(i * 0.07, 0.78 - i * 0.08, 'triangle', f, f, 0.11, null, 0.01));
+      break;
+    }
+    case 'akkoord':
+      plan = [
+        V(0, 0.14, 'sine', 440, 440, 0.13, null, 0.008),
+        V(0.06, 0.22, 'triangle', 659.25, 659.25, 0.12, null, 0.008),
+      ];
+      break;
+    case 'opgelost': {
+      const T = [392, 523.25, 659.25];
+      plan = T.map((f, i) => V(i * 0.06, 0.36 - i * 0.04, 'sine', f, f, 0.12, null, 0.01));
       break;
     }
     default:

@@ -423,7 +423,7 @@ export function maakKrant(opties = {}) {
 
   function tick(state, nu) {
     if (state !== k.state) reset(state, nu);
-    if (k.getoond && nu - k.getoondOp >= KRANT_BELEID.kaartDuur) verberg();
+    if (k.getoond && (nu - k.getoondOp >= KRANT_BELEID.kaartDuur || !magTonen())) verberg();
     if (state.dag !== k.vorige.dag || (!!state.uitkomst && !k.vorige.uitkomst)) {
       const foto = krantFoto(state);
       const m = krantMomenten(k.vorige, foto, state, k.gemeld);

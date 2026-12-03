@@ -21,6 +21,37 @@ try { geluid.knop(document.querySelector('.kaart-knoppen')); } catch { /* niets 
 
 opBouwGebeurtenis((e) => { try { geluid.bouw(e); } catch { /* niets */ } });
 
+// Subtiele haptiek op kernacties (alleen als geluid aan staat en niet bij verminderde beweging).
+const tril = (ms) => {
+  try {
+    if (!geluid.instellingen().aan) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (typeof navigator?.vibrate === 'function') navigator.vibrate(ms);
+  } catch { /* niets */ }
+};
+
+const AKKOORD_ORDERS = { hefboom: 1, markt: 1, bouwrij: 1, brandhaard: 1, campagne: 1, hervorming: 1, contract_aanbod: 1, contract_actie: 1, train: 1 };
+window.addEventListener('order', (e) => {
+  try {
+    const d = e.detail;
+    if (!d) return;
+    if (!d.ok) { geluid.speel('weiger', { gain: 0.6 }); return; }
+    const type = d.order?.type;
+    if (type === 'aansluiting' || type === 'ultimatum') { geluid.speel('mijlpaal'); tril(14); }
+    else if (type === 'vrede') { geluid.speel('ping_vrede'); tril(12); }
+    else if (AKKOORD_ORDERS[type]) { geluid.speel('akkoord'); tril(10); }
+    else if (type === 'bouw') tril(10);
+  } catch { /* niets */ }
+});
+
+window.addEventListener('mijlpaal', (e) => {
+  try {
+    const klank = e.detail?.klank || 'mijlpaal';
+    geluid.speel(klank);
+    tril(14);
+  } catch { /* niets */ }
+});
+
 const box = document.querySelector('#toasts');
 if (box && typeof MutationObserver === 'function') {
   new MutationObserver((lijst) => {

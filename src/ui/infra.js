@@ -971,6 +971,9 @@ export class InfraLaag {
       if (!this.vrij(b, L) || geo.tegels[b].terrein === 'berg') return null;
       const B = geo.tegels[b];
       const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      const d = Math.hypot(mx - H.x, my - H.y) / Tw;
+      const k = Math.abs(d - 3.5) * 0.6 + terreinKost(a) + terreinKost(b) + hash(a, 13, staand) * 0.4;
+      if (k >= best) return null;
       // de hele baan op het droge (ook geen meer of rivier)
       const ux = staand ? 0 : 1, uy = staand ? 1 : 0;
       for (let q = -0.95; q <= 0.95; q += 0.1) for (const w of [-0.45, 0, 0.45]) if (this.natOp(mx + (ux * q - uy * w) * Tw, my + (uy * q + ux * w) * Tw)) return null;
@@ -984,8 +987,7 @@ export class InfraLaag {
         if (halfDroog(p0, q0, p1, q1) || halfDroog(p1, q1, p2, q2)) poort = true;
       }
       if (!poort) return null;
-      const d = Math.hypot(mx - H.x, my - H.y) / Tw;
-      return { a, b, staand, mx, my, k: Math.abs(d - 3.5) * 0.6 + terreinKost(a) + terreinKost(b) + hash(a, 13, staand) * 0.4 };
+      return { a, b, staand, mx, my, k };
     };
     let vv = null; best = Infinity;
     buren(h, 6, (a) => { for (const staand of [0, 1]) { const k = vvKandidaat(a, staand); if (k && k.k < best) { best = k.k; vv = k; } } });
@@ -1130,12 +1132,16 @@ export class InfraLaag {
     if (doelen.length) {
       const verboden = new Set();
       let eerste = null;
+      let dijkVerboden = -1;
       for (let di = 0; di < doelen.length; di++) {
         let r = null;
         for (let poging = 0; poging < 4 && !r; poging++) {
-          this.verboden = verboden;
-          this.dijkstra(start, L);
-          this.verboden = null;
+          if (dijkVerboden !== verboden.size) {
+            this.verboden = verboden;
+            this.dijkstra(start, L);
+            this.verboden = null;
+            dijkVerboden = verboden.size;
+          }
           const pad = [];
           for (let t = doelen[di]; t >= 0 && pad.length < 400; t = this.prev[t]) pad.push(t);
           pad.reverse();

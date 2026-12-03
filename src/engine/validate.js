@@ -54,6 +54,7 @@ export function validatePack(p) {
   }
   checkVerbouw(p, fouten);
   checkGroei(p, fouten);
+  checkMeegroeiend(p, fouten);
   for (const r of p.resources) {
     if (r.rol === 'geld' || r.rol === 'stabiliteit') continue;
     if (!geproduceerd.has(r.id)) waarschuwingen.push(`Resource '${r.id}' wordt door geen enkel gebouw geproduceerd.`);
@@ -144,6 +145,32 @@ function checkGroei(p, fouten) {
   }
   if (typeof M.markt_diepte === 'number' && !(M.markt_diepte > 0)) fouten.push("model: 'markt_diepte' moet groter dan 0 zijn.");
   if (typeof M.markt_herstel === 'number' && M.markt_herstel > 1) fouten.push("model: 'markt_herstel' ligt tussen 0 en 1.");
+}
+
+// Adaptief niveau / meegroeiend (optionele overschrijvingen in model.meegroeiend): alleen getallen >= 0, grenzen op rem_min/tech_rem_min.
+export const MEEGROEIEND_GETALLEN = [
+  'rem_vanaf', 'rem_min', 'speler_rem_vanaf', 'steun_vanaf', 'steun_ai', 'steun_helling', 'steun_max',
+  'leider_rem', 'speler_rem', 'stap_per_dag', 'tempo_drempel', 'tempo_gewicht',
+  'tech_rem_vanaf', 'tech_rem_min', 'tech_rem', 'speler_tech_rem', 'tech_steun_max', 'tech_diffusie',
+  'tech_diffusie_stab', 'tech_diffusie_groei', 'welvaart_trek', 'welvaart_groei', 'welvaart_stab', 'welvaart_spanning',
+  'rust_dagen', 'rust_interval', 'rust_oorlog', 'achter_oorlog',
+];
+function checkMeegroeiend(p, fouten) {
+  const mg = p.model?.meegroeiend;
+  if (mg == null) return;
+  if (typeof mg !== 'object' || Array.isArray(mg)) { fouten.push('model.meegroeiend moet een object zijn.'); return; }
+  const checkBlok = (waar, obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    for (const veld of MEEGROEIEND_GETALLEN) {
+      if (obj[veld] == null) continue;
+      if (typeof obj[veld] !== 'number' || !Number.isFinite(obj[veld]) || obj[veld] < 0) fouten.push(`${waar}: '${veld}' moet een getal van 0 of hoger zijn.`);
+    }
+    for (const grens of ['rem_min', 'tech_rem_min', 'rust_oorlog', 'achter_oorlog']) {
+      if (typeof obj[grens] === 'number' && obj[grens] > 1) fouten.push(`${waar}: '${grens}' ligt tussen 0 en 1.`);
+    }
+  };
+  checkBlok('model.meegroeiend', mg);
+  for (const niv of ['makkelijk', 'normaal', 'moeilijk']) checkBlok(`model.meegroeiend.${niv}`, mg[niv]);
 }
 
 // Verbouwen en slopen (C15c): lengtes per niveau, geen negatieve waarden, en verbouwbaar is een ja/nee.

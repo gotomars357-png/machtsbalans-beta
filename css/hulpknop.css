@@ -45,6 +45,8 @@
 
 /* De knop die de speler als laatste tikt (hefboom, marktknop, vrede …). */
 .hk-gloed { box-shadow: 0 0 0 3px var(--accent), 0 0 14px rgba(240,180,41,.8) !important; animation: hk-gloed 1s ease-in-out infinite; }
+/* C18 open punt #5: zolang een knop gloeit na Doe het, bedekt het krantkaartje die knop niet. */
+body.hk-gloed-actief .krant-kaart { display: none !important; }
 @keyframes hk-gloed { 50% { box-shadow: 0 0 0 5px var(--accent), 0 0 22px rgba(240,180,41,.9); } }
 
 @keyframes hk-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -1970,21 +1970,23 @@ export class Ritten {
     this.versie = 0;
   }
   // Werk per beeld: bijhouden of de ritset nog klopt en zo nodig verder bouwen, hooguit budgetMs lang (de klok komt
-  // van de kaart: view.tijdMs; zonder klok één plak per beeld). De eerste ritset bouwt hij in één keer.
+  // van de kaart: view.tijdMs; zonder klok één plak per beeld). In een echt browservenster bouwt ook de eerste ritset
+  // in plakken (geen 300 ms hapering bij opstart/inzoomen); in tests (zonder document) en onder kijk.mjs in één keer.
   werk(view, nu, budgetMs = 2) {
     const s = view.state, net = view.wegennet;
     if (!s || !net?.klaar || !view.geo) return;
     const sig = ritSig(s, net);
     if (sig === this.sig && !this.taak) return;
     if (sig !== this.taakSig) { this.taak = bouwRitten(s, net, view.geo, view, PLAK); this.taakSig = sig; }
-    const eerste = !this.R;
+    const eerste = !this.R && (typeof document === 'undefined' || typeof globalThis.__kijkEcht === 'function');
+    const budget = !this.R ? Math.max(budgetMs, 3) : budgetMs;
     const klok = !eerste && typeof view.tijdMs === 'function' ? () => view.tijdMs() : null;
     const t0 = klok ? klok() : 0;
     for (;;) {
       const r = this.taak.next();
       if (r.done) { this.zet(r.value, nu); this.sig = sig; this.taak = null; return; }
       if (eerste) continue;
-      if (!klok || klok() - t0 >= budgetMs) return;
+      if (!klok || klok() - t0 >= budget) return;
     }
   }
   bouwNu(view) {

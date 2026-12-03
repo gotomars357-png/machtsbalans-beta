@@ -22,7 +22,7 @@ import { brandhaardenTick, voerBrandhaardActieUit, brandhaardenAfdruk } from './
 import { actieveVerbouw, verbouwTick, voerVerbouwUit, voerSloopUit, heeftSloop, sloopOpruim, verbouwAfdruk } from './verbouw.js';
 import { gebiedCentra, gebiedVan, voerBouwrijUit, bouwrijTick, bouwrijAfdruk } from './gebieden.js';
 import { voerMarktUit, marktTick, marktAfdruk, verkoopStart, verkoopOverschot } from './markt.js'; // C18a
-import { bijsturingTick, bijsturingAfdruk, bijsturingFactor, vgRij, mgWaarde } from './bijsturing.js'; // C18c
+import { bijsturingTick, bijsturingAfdruk, bijsturingFactor, meegroeiendAan, kennisDiffusie, welvaartTrek, stelSpeelstijlIn, vgRij, mgWaarde } from './bijsturing.js'; // C18c + adaptief niveau
 
 export const MOEILIJKHEID = {
   makkelijk: { econ: 0.93, invloed: 0.6, oorlog: 0.2, naam: 'Makkelijk' },
@@ -131,6 +131,7 @@ export function createGame(pack, settings = {}) {
     c.Y = productie(state, c, {}, 1);
     c.alignment = bepaalAlignment(state, c);
   }
+  state.startYs = state.landen.map((c) => c.Y); // niveau: de startproductie per land (groei-maat voor bijsturing.js; niet in de afdruk)
   faseTick(state, true);
   aggregeerBlokken(state);
   registreerGeschiedenis(state);
@@ -426,9 +427,18 @@ function economieTick(state, c, schok) {
   c.voorraad[geld] += c.inkomen;
   if (c.voorraad[geld] < 0) c.voorraad[geld] *= 1 + M.rente;
 
-  // Technologie: A_{t+1} = A_t * (1 + g * C_t / Y_t)
+  // Technologie: A_{t+1} = A_t * (1 + g * C_t / Y_t). Met meegroeiend: econFactor verstoort AI-tech niet omgekeerd,
+  // koplopers ondervinden lichte pionierswrijving en actief groeiende achterlopers krijgen symmetrische kennisverspreiding.
   const C = (prod[R.tech] || 0) * M.tech_waarde;
-  c.A *= 1 + (M.g * C) / Math.max(c.Y, 1) + voorziening(state, c, 'tech_groei') + regimeEffect(state, c, 'tech_groei');
+  if (meegroeiendAan(state) && state.ontgrendeld.has('invloed')) {
+    const techY = c.Y / Math.max(0.5, econFactor(state, c));
+    let techStap = (M.g * C) / Math.max(techY, 1) + voorziening(state, c, 'tech_groei') + regimeEffect(state, c, 'tech_groei');
+    if (techStap > 0) techStap *= bijsturingFactor(state, c.blok ?? c.alignment, 'tech');
+    techStap += kennisDiffusie(state, c);
+    c.A *= 1 + techStap;
+  } else {
+    c.A *= 1 + (M.g * C) / Math.max(c.Y, 1) + voorziening(state, c, 'tech_groei') + regimeEffect(state, c, 'tech_groei');
+  }
   if (c.A > 1) c.A *= 1 - M.tech_veroudering; // veroudering eet alleen voorsprong op
   c.techInvestering = C;
 
@@ -524,24 +534,26 @@ function buren(state, c) {
   return c.buren;
 }
 
-// C18c: de aantrekkingskracht van een blok op zijn buren. Alleen de rem geldt hier, voor iedereen gelijk; steun werkt
-// alleen via hefbomen die een blok zelf inzet.
+// C18c + adaptief niveau: de aantrekkingskracht van een blok op zijn buren (rem én tegenwicht bij meegroeiend).
 function trekFactor(state, blokId) {
-  const f = bijsturingFactor(state, blokId, 'invloed');
-  return f < 1 && mgWaarde(state, 'trek') ? f : 1;
+  if (!mgWaarde(state, 'trek')) return 1;
+  return bijsturingFactor(state, blokId, 'invloed');
 }
 
 function loyaliteitTick(state) {
   const M = state.pack.model;
   for (const c of state.landen) {
     if (c.vast) { c.effecten = []; continue; }
+    const buurLijst = buren(state, c);
     for (const b of state.blokken) {
       let l = c.loyaliteit[b.id];
       l += (c.basis[b.id] - l) * M.loyaliteit_verval;
-      const trek = trekFactor(state, b.id); // C18c: 1 zonder meegroeiend
+      const trek = trekFactor(state, b.id); // 1 zonder meegroeiend
       if (c.alignment === b.id) l += Math.min(0.1, M.blok_zwaartekracht * b.leden) * trek;
       l += regimeVerwantschap(state, c, b.id) * M.regime_affiniteit;
-      for (const n of buren(state, c)) if (n.alignment === b.id) l += M.route_trek * trek;
+      let heeftBuur = false;
+      for (const n of buurLijst) if (n.alignment === b.id) { l += M.route_trek * trek; heeftBuur = true; }
+      l += welvaartTrek(state, c, b.id, heeftBuur);
       c.loyaliteit[b.id] = l;
     }
     for (const b of Object.keys(c.moeheid)) c.moeheid[b] *= 0.97;
@@ -747,6 +759,7 @@ export function applyOrder(state, o) {
     case 'verbouw': return voerVerbouwUit(state, s, +o.tegel);
     case 'bouwrij': return voerBouwrijUit(state, s, o); // C17c
     case 'markt': return voerMarktUit(state, s, o, opslagMax); // C18a
+    case 'speelstijl': return stelSpeelstijlIn(state, s, o.stijl); // adaptief niveau
     case 'sloop': return voerSloopUit(state, s, +o.tegel);
     case 'beleid': return beleid(state, s, o);
     case 'hefboom': return voerHefboomUit(state, s, o.doel, o.actie);

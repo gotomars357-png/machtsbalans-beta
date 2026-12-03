@@ -1,0 +1,76 @@
+/* ---------- Micro-mijlpalen & viermomenten (src/ui/momentum.js) ---------- */
+
+.momentum-kaart {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: min(420px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 10px;
+  background: rgba(13, 20, 28, .96);
+  border: 1px solid var(--accent);
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .48), 0 0 18px rgba(240, 180, 41, .18);
+  color: var(--tekst);
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.momentum-kaart[hidden] { display: none; }
+.momentum-kaart[data-soort="opgelost"] {
+  border-color: var(--goed);
+  border-left-color: var(--goed);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .48), 0 0 18px rgba(95, 211, 141, .2);
+}
+.momentum-kaart.mm-in { animation: mm-in .22s ease-out; }
+.mm-ico { font-size: 17px; line-height: 1; flex: 0 0 auto; }
+.mm-tekst { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mm-titel { font-size: 13px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-sub { font-size: 11.5px; color: var(--zacht); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-sluit {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: var(--zacht);
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.mm-sluit:hover { color: var(--tekst); }
+
+/* Wijkt altijd bij elk open onderpaneel zodat niets elkaar bedekt. */
+body[data-onderpaneel] .momentum-kaart { display: none !important; }
+
+@keyframes mm-in {
+  from { opacity: 0; transform: translate(-50%, -8px) scale(.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .momentum-kaart.mm-in { animation: none; }
+}
+
+@media (max-width: 600px) {
+  .momentum-kaart {
+    top: 76px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: none;
+    padding: 6px 6px 6px 10px;
+  }
+  .mm-sluit { min-width: 44px; min-height: 44px; }
+  @keyframes mm-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
+}

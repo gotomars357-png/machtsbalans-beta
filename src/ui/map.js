@@ -26,6 +26,7 @@ import { ZeeLaag } from './zee.js';
 import { WerkLaag } from './werk.js';
 import { HemelLaag } from './hemel.js';
 import { echtNu, zetBeeldTijd } from './bakbudget.js';
+import { dprVoor, maxZoomVoor, lichtSfeer, halfVerkeer } from './kwaliteit.js'; // C19: lichte stand (alleen weergave)
 import { zetVlucht } from './detail.js';
 import { BrandhaardLaag } from './brandhaard.js';
 import { LevendeKaart } from './pings.js';
@@ -47,6 +48,7 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const zoomMaxVan = (view) => maxZoomVoor(view?.kwTrap || 0); // C19: ook voor tests die een methode van KaartView op een los object aanroepen
 const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 export class KaartView {
@@ -60,6 +62,7 @@ export class KaartView {
     this.bouwModus = null;
     this.bouwStatus = null;
     this.zoom = 1;
+    this.kwTrap = 0; // C19: trap van de lichte stand (kwaliteit.js)
     this.cx = 500;
     this.cy = 310;
     this.doel = null;
@@ -106,7 +109,7 @@ export class KaartView {
         const [wx, wy] = this.naarWereld(sx, sy);
         this.anker = { sx, sy, wx, wy };
       }
-      this.zoomDoel = clamp((this.zoomDoel ?? this.zoom) * f, 1, 14);
+      this.zoomDoel = clamp((this.zoomDoel ?? this.zoom) * f, 1, zoomMaxVan(this));
     }, { passive: false });
     // Aanraken: één vinger schuift en tikt, twee vingers knijpen om te zoomen,
     // lang drukken werkt als rechtsklik (eenheden sturen, bouwen annuleren).
@@ -150,7 +153,7 @@ export class KaartView {
           // Het punt onder je vingers blijft onder je vingers: knijpen zoomt, samen bewegen schuift.
           const [mx, my] = this.vingerMidden();
           const [wx, wy] = this.knijp.wereld;
-          this.zoom = clamp(this.knijp.zoom * this.vingerAfstand() / this.knijp.afstand, 1, 14);
+          this.zoom = clamp(this.knijp.zoom * this.vingerAfstand() / this.knijp.afstand, 1, zoomMaxVan(this));
           const sc = this.schaal();
           this.cx = wx - (mx - this.w / 2) / sc;
           this.cy = wy - (my - this.h / 2) / sc;
@@ -403,7 +406,7 @@ export class KaartView {
   pasAan() {
     const r = this.wrap.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = dprVoor(this.kwTrap || 0, window.devicePixelRatio || 1); // C19: lichte stand verlaagt de schermscherpte
     this.w = r.width;
     this.h = r.height;
     this.canvas.style.width = `${r.width}px`;
@@ -412,6 +415,18 @@ export class KaartView {
     this.canvas.height = Math.floor(r.height * dpr);
     this.dpr = dpr;
     this.begrens();
+  }
+
+  // C19: de lichte stand (kwaliteit.js). Trap 1+ verlaagt de schermscherpte, trap 2+ schakelt weer en verkeer terug, trap 3 begrenst de zoom.
+  zoomMax() { return zoomMaxVan(this); }
+  zetKwaliteit(trap) {
+    if (trap === this.kwTrap) return;
+    const oud = this.kwTrap || 0;
+    this.kwTrap = trap;
+    this.sfeerLaag?.zetLicht?.(lichtSfeer(trap));
+    this.levenLaag?.zetLicht?.(halfVerkeer(trap));
+    if (dprVoor(trap, window.devicePixelRatio || 1) !== dprVoor(oud, window.devicePixelRatio || 1)) this.pasAan();
+    if (this.zoom > zoomMaxVan(this) + 0.01) this.vliegNaar(this.cx, this.cy, zoomMaxVan(this));
   }
 
   schaal() { return Math.min(this.w / 1000, this.h / 620) * this.zoom; }
@@ -428,7 +443,7 @@ export class KaartView {
 
   zoomRond(sx, sy, nieuw) {
     const [wx, wy] = this.naarWereld(sx, sy);
-    this.zoom = clamp(nieuw, 1, 14);
+    this.zoom = clamp(nieuw, 1, zoomMaxVan(this));
     const s = this.schaal();
     this.cx = wx - (sx - this.w / 2) / s;
     this.cy = wy - (sy - this.h / 2) / s;
@@ -443,7 +458,7 @@ export class KaartView {
   vliegNaar(x, y, zoom) {
     this.glij = null;
     this.zoomDoel = null;
-    zoom = clamp(zoom, 1, 14);
+    zoom = clamp(zoom, 1, zoomMaxVan(this));
     // C16b: is de onderkant bedekt (lade, plaatsbalk), dan komt het punt midden in het vrije deel erboven.
     const onder = Math.max(0, Math.min(this.zichtOnder || 0, (this.h || 0) * 0.8));
     if (onder && this.w && this.h) y += onder / 2 / (Math.min(this.w / 1000, this.h / 620) * zoom);
@@ -1175,10 +1190,14 @@ export class KaartView {
     const s = this.state, ht = this.geo.tegels[this.hoverTegel];
     if (!ht || !this.zichtbaar(ht)) return;
     const T = this.geo.T * sc, [x, y] = this.naarScherm(ht.x, ht.y);
-    const ok = this.bouwStatus?.get(ht.i)?.ok;
+    const st = this.bouwStatus?.get(ht.i);
+    const ok = st?.ok;
+    const puls = this.rustig ? 0.5 : 0.5 + 0.5 * Math.sin((this.nu ?? 0) * 0.005);
     c.save();
     if (!ok) {
-      c.strokeStyle = '#f2706a'; c.lineWidth = 2;
+      c.fillStyle = `rgba(242,112,106,${(0.16 + 0.08 * puls).toFixed(3)})`;
+      c.fillRect(x - T / 2, y - T / 2, T, T);
+      c.strokeStyle = '#f2706a'; c.lineWidth = Math.max(2, T * 0.03);
       c.strokeRect(x - T / 2, y - T / 2, T, T);
       c.restore();
       return;
@@ -1187,24 +1206,42 @@ export class KaartView {
     // eerst de schatting uit het huidige net, na een paar beelden het exacte voorbeeld uit een hulpnet
     this.wegennet?.voorbeeldWerk?.(this, ht.i, g.id, 2);
     const kc = this.kavelCtx(ht.i, g.id, verkeersTijd(this.nu), true), o = kc.omgeving;
-    const wit = '#ffffff', oranje = '#f0b429';
+    const hoog = (st?.rendement ?? 1) >= 0.85;
+    const wit = '#ffffff', oranje = '#f0b429', kader = hoog ? '#5fd38d' : oranje;
     // de lijn naar de weg als er geen poort kan komen (scherm)
     const aansluiting = o && (o.poort < 0 || o.nieuweWeg) && o.aansluiting ? { p: this.naarScherm(o.aansluiting.x, o.aansluiting.y), ver: o.aansluiting.d > 2 * this.geo.T } : null;
     if (this.zoom >= MINI) {
       const soort = g.tekening ?? TEKENING_ALIAS[g.id] ?? g.id, land = s.landen[s.speler];
-      c.globalAlpha = 0.62;
+      let zv = [-0.42, -0.42, 0.42, 0.42];
+      if (o) { try { zv = kavelInfo(o, (this._soorten ??= new Set(gebouwSoorten())).has(g.id) ? g.id : soort).zicht; } catch (err) { /* geen kavel */ } }
+      const kx = x + zv[0] * T, ky = y + zv[1] * T, kw = (zv[2] - zv[0]) * T, kh = (zv[3] - zv[1]) * T;
+      c.fillStyle = hoog ? `rgba(95,211,141,${(0.14 + 0.08 * puls).toFixed(3)})` : `rgba(240,180,41,${(0.14 + 0.08 * puls).toFixed(3)})`;
+      c.fillRect(kx, ky, kw, kh);
+      c.globalAlpha = 0.78;
       const gelukt = tekenGebouwDetail(c, soort, x, y, T, { ...kc, dock: null, // kavelCtx(
         regime: land.regime, kleur: oranje, tijd: this.nu / 1000, seed: ht.i, actief: false, voorbeeld: true, voortgang: null,
         eff: 1, aantal: (land.gebouwen[g.id] ?? 0) + 1, niveau: null, L: land.L, capaciteit: this.woningenVan(land), basis: land.basisWoningen, uit: false, nacht: this.nacht ?? 0, dag: s.dag, stab: land.stab, welvaart: land.Y / Math.max(1, s.wereldY / s.landen.length),
       });
       c.globalAlpha = 1;
-      let zv = [-0.42, -0.42, 0.42, 0.42];
-      if (o && gelukt) { try { zv = kavelInfo(o, (this._soorten ??= new Set(gebouwSoorten())).has(g.id) ? g.id : soort).zicht; } catch (err) { /* geen kavel */ } }
+      if (!gelukt) { zv = [-0.42, -0.42, 0.42, 0.42]; }
+      c.strokeStyle = kader;
+      c.lineWidth = Math.max(2, T * 0.028);
+      c.setLineDash([Math.max(3, T * 0.06), Math.max(2, T * 0.035)]);
+      c.strokeRect(kx, ky, kw, kh);
+      c.setLineDash([]);
+      // Duidelijke hoekmarkers zodat het voorbeeld ook op een klein mobiel scherm direct opvalt.
+      const hoek = Math.max(4, Math.min(kw, kh) * 0.22);
       c.strokeStyle = wit;
-      c.lineWidth = Math.max(1, T * 0.012);
+      c.lineWidth = Math.max(2, T * 0.03);
+      c.beginPath();
+      c.moveTo(kx, ky + hoek); c.lineTo(kx, ky); c.lineTo(kx + hoek, ky);
+      c.moveTo(kx + kw - hoek, ky); c.lineTo(kx + kw, ky); c.lineTo(kx + kw, ky + hoek);
+      c.moveTo(kx + kw, ky + kh - hoek); c.lineTo(kx + kw, ky + kh); c.lineTo(kx + kw - hoek, ky + kh);
+      c.moveTo(kx + hoek, ky + kh); c.lineTo(kx, ky + kh); c.lineTo(kx, ky + kh - hoek);
+      c.stroke();
+      c.strokeStyle = wit;
+      c.lineWidth = Math.max(1.4, T * 0.022);
       c.setLineDash([Math.max(2, T * 0.04), Math.max(2, T * 0.03)]);
-      c.strokeRect(x + zv[0] * T, y + zv[1] * T, (zv[2] - zv[0]) * T, (zv[3] - zv[1]) * T);
-      c.lineWidth = Math.max(1.2, T * 0.02);
       if (o && o.poort >= 0) {
         c.beginPath(); c.moveTo(x + o.oprit[0] * T, y + o.oprit[1] * T); c.lineTo(x + o.oprit[2] * T, y + o.oprit[3] * T); c.stroke();
       }
@@ -1215,10 +1252,12 @@ export class KaartView {
       c.setLineDash([]);
       if (!gelukt) this.bouwSilhouet(c, x, y, T, o);
     } else {
-      c.strokeStyle = wit; c.lineWidth = 2;
+      c.fillStyle = hoog ? `rgba(95,211,141,${(0.18 + 0.08 * puls).toFixed(3)})` : `rgba(240,180,41,${(0.18 + 0.08 * puls).toFixed(3)})`;
+      c.fillRect(x - T / 2, y - T / 2, T, T);
+      c.strokeStyle = kader; c.lineWidth = 2.5;
       c.strokeRect(x - T / 2, y - T / 2, T, T);
       if (aansluiting) {
-        c.strokeStyle = aansluiting.ver ? oranje : wit; c.lineWidth = 1.2; c.setLineDash([3, 3]);
+        c.strokeStyle = aansluiting.ver ? oranje : wit; c.lineWidth = 1.4; c.setLineDash([3, 3]);
         c.beginPath(); c.moveTo(x, y); c.lineTo(aansluiting.p[0], aansluiting.p[1]); c.stroke();
         c.setLineDash([]);
       }

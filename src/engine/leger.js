@@ -97,59 +97,217 @@ function stapKosten(state, t, e = {}) {
   return e.vliegt || e.vaart ? 1 : TERREIN_KOSTEN[state.pack.geo.tegels[t].terrein] ?? 1;
 }
 
-// A* over de vakjes. Klein raster, dus een eenvoudige binaire heap is ruim genoeg.
+// Statische 8-verbonden watercomponenten per geo (eig === -1 verandert nooit). Wijst onbereikbare zeedoelen in O(1) af.
+const WATER_COMP = new WeakMap();
+function waterComp(geo) {
+  let comp = WATER_COMP.get(geo);
+  if (comp) return comp;
+  const tegels = geo.tegels, N = tegels.length, kol = geo.kol, rij = geo.rij;
+  comp = new Int16Array(N);
+  const wacht = new Int32Array(N);
+  let nr = 0;
+  for (let i = 0; i < N; i++) {
+    if (tegels[i].eig !== -1 || comp[i] !== 0) continue;
+    nr += 1;
+    let kop = 0, staart = 0;
+    comp[i] = nr;
+    wacht[staart++] = i;
+    while (kop < staart) {
+      const t = wacht[kop++];
+      const tg = tegels[t], tk = tg.k, tr = tg.r;
+      for (let dr = -1; dr <= 1; dr++) {
+        const rr = tr + dr;
+        if (rr < 0 || rr >= rij) continue;
+        const rijOff = rr * kol;
+        for (let dk = -1; dk <= 1; dk++) {
+          if (!dr && !dk) continue;
+          const kk = tk + dk;
+          if (kk < 0 || kk >= kol) continue;
+          const n = rijOff + kk;
+          if (tegels[n].eig === -1 && comp[n] === 0) {
+            comp[n] = nr;
+            wacht[staart++] = n;
+          }
+        }
+      }
+    }
+  }
+  WATER_COMP.set(geo, comp);
+  return comp;
+}
+
+function kanWaterBereiken(geo, van, naar) {
+  const comp = waterComp(geo);
+  const doelC = comp[naar];
+  if (doelC === 0) return false;
+  if (comp[van] === doelC) return true;
+  const tg = geo.tegels[van], tk = tg.k, tr = tg.r, kol = geo.kol, rij = geo.rij;
+  for (let dr = -1; dr <= 1; dr++) {
+    const rr = tr + dr;
+    if (rr < 0 || rr >= rij) continue;
+    const rijOff = rr * kol;
+    for (let dk = -1; dk <= 1; dk++) {
+      if (!dr && !dk) continue;
+      const kk = tk + dk;
+      if (kk < 0 || kk >= kol) continue;
+      if (comp[rijOff + kk] === doelC) return true;
+    }
+  }
+  return false;
+}
+
+// Herbruikbare A*-buffers (geen allocaties per zoekPad-aanroep, groeien zo nodig automatisch).
+let padN = 0, padStempel = 0;
+let padSt = new Int32Array(0);
+let padG = new Float64Array(0);
+let padVorig = new Int32Array(0);
+let heapCap = 4096;
+let heapF = new Float64Array(heapCap);
+let heapT = new Int32Array(heapCap);
+let magLandBuf = new Uint8Array(0);
+
+function zorgPadBuffers(N) {
+  if (N > padN) {
+    padN = N;
+    padSt = new Int32Array(N);
+    padG = new Float64Array(N);
+    padVorig = new Int32Array(N);
+    padStempel = 0;
+  }
+  if (padStempel >= 2000000000) {
+    padSt.fill(0);
+    padStempel = 0;
+  }
+  padStempel += 1;
+}
+
+// A* over de vakjes met vlakke getypeerde arrays (bit-voor-bit gelijke volgorde, kosten en grens bezocht < 4000).
 export function zoekPad(state, landIdx, van, naar, e = {}) {
   const geo = state.pack.geo;
   if (van === naar) return [];
   if (!begaanbaar(state, landIdx, naar, e)) return null;
-  const doel = geo.tegels[naar];
-  const h = (t) => Math.hypot(geo.tegels[t].k - doel.k, geo.tegels[t].r - doel.r);
-  const g = new Map([[van, 0]]);
-  const vorig = new Map();
-  const heap = [[h(van), van]];
-  const push = (item) => {
-    heap.push(item);
-    let i = heap.length - 1;
-    while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; }
-  };
-  const pop = () => {
-    const top = heap[0];
-    const last = heap.pop();
-    if (heap.length) {
-      heap[0] = last;
+  const vaart = !!e.vaart;
+  if (vaart && !kanWaterBereiken(geo, van, naar)) return null;
+  const vliegt = !!e.vliegt;
+  const eigenaar = state.eigenaar;
+  const tegels = geo.tegels, N = tegels.length, kol = geo.kol, rij = geo.rij;
+
+  // Voor land- en luchteenheden één keer per zoektocht bepalen door welke landen ze mogen (exact als begaanbaar).
+  let magLand = null;
+  if (!vaart) {
+    const landen = state.landen, nL = landen.length;
+    if (nL > magLandBuf.length) magLandBuf = new Uint8Array(nL);
+    magLand = magLandBuf;
+    const a = landen[landIdx];
+    const aAl = a.alignment && a.alignment !== 'zwevend' ? a.alignment : null;
+    for (let i = 0; i < nL; i++) {
+      if (i === landIdx) { magLand[i] = 1; continue; }
+      const b = landen[i];
+      magLand[i] = (aAl !== null && aAl === b.alignment) || inOorlog(state, a, b) ? 1 : 0;
+    }
+  }
+
+  zorgPadBuffers(N);
+  const st = padStempel;
+  const doel = tegels[naar], doelK = doel.k, doelR = doel.r;
+  const vanT = tegels[van];
+  padSt[van] = st;
+  padG[van] = 0;
+  let heapLen = 1;
+  heapF[0] = Math.hypot(vanT.k - doelK, vanT.r - doelR);
+  heapT[0] = van;
+
+  let bezocht = 0;
+  while (heapLen > 0 && bezocht < 4000) {
+    const t = heapT[0];
+    heapLen -= 1;
+    if (heapLen > 0) {
+      const lf = heapF[heapLen], lt = heapT[heapLen];
       let i = 0;
       for (;;) {
-        const l = 2 * i + 1, r = l + 1;
-        let m = i;
-        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
-        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        const l = (i << 1) + 1, r = l + 1;
+        let m = i, mf = lf;
+        if (l < heapLen && heapF[l] < mf) { m = l; mf = heapF[l]; }
+        if (r < heapLen && heapF[r] < mf) { m = r; }
         if (m === i) break;
-        [heap[m], heap[i]] = [heap[i], heap[m]];
+        heapF[i] = heapF[m];
+        heapT[i] = heapT[m];
         i = m;
       }
+      heapF[i] = lf;
+      heapT[i] = lt;
     }
-    return top;
-  };
-  let bezocht = 0;
-  while (heap.length && bezocht < 4000) {
-    const [, t] = pop();
     bezocht += 1;
     if (t === naar) {
       const pad = [];
-      for (let x = naar; x !== van; x = vorig.get(x)) pad.push(x);
+      for (let x = naar; x !== van; x = padVorig[x]) pad.push(x);
       return pad.reverse();
     }
-    for (const [n, f] of buurTegels(geo, t)) {
-      if (!begaanbaar(state, landIdx, n, e)) continue;
-      const ng = g.get(t) + stapKosten(state, n, e) * f;
-      if (ng < (g.get(n) ?? Infinity)) {
-        g.set(n, ng);
-        vorig.set(n, t);
-        push([ng + h(n), n]);
+    const gt = padG[t];
+    const tg = tegels[t], tk = tg.k, tr = tg.r;
+    for (let dr = -1; dr <= 1; dr++) {
+      const rr = tr + dr;
+      if (rr < 0 || rr >= rij) continue;
+      const rijOff = rr * kol;
+      for (let dk = -1; dk <= 1; dk++) {
+        if (!dr && !dk) continue;
+        const kk = tk + dk;
+        if (kk < 0 || kk >= kol) continue;
+        const n = rijOff + kk;
+        const eig = eigenaar[n];
+        if (vaart) {
+          if (eig !== -1) continue;
+        } else if (eig === -1) {
+          if (!vliegt) continue;
+        } else if (eig >= 0 && !magLand[eig]) {
+          continue;
+        }
+        const f = dk && dr ? 1.414 : 1;
+        const kosten = vliegt || vaart ? 1 : TERREIN_KOSTEN[tegels[n].terrein] ?? 1;
+        const ng = gt + kosten * f;
+        if (padSt[n] !== st || ng < padG[n]) {
+          padSt[n] = st;
+          padG[n] = ng;
+          padVorig[n] = t;
+          const nf = ng + Math.hypot(kk - doelK, rr - doelR);
+          if (heapLen >= heapCap) {
+            heapCap *= 2;
+            const nF = new Float64Array(heapCap), nT = new Int32Array(heapCap);
+            nF.set(heapF); nT.set(heapT);
+            heapF = nF; heapT = nT;
+          }
+          let idx = heapLen++;
+          while (idx > 0) {
+            const p = (idx - 1) >> 1;
+            if (heapF[p] <= nf) break;
+            heapF[idx] = heapF[p];
+            heapT[idx] = heapT[p];
+            idx = p;
+          }
+          heapF[idx] = nf;
+          heapT[idx] = n;
+        }
       }
     }
   }
   return null;
+}
+
+function waterKandidaten(state, naar) {
+  const geo = state.pack.geo;
+  const doel = geo.tegels[naar], dk0 = doel.k, dr0 = doel.r;
+  const kMin = Math.max(0, dk0 - 3), kMax = Math.min(geo.kol - 1, dk0 + 3);
+  const rMin = Math.max(0, dr0 - 3), rMax = Math.min(geo.rij - 1, dr0 + 3);
+  const uit = [];
+  for (let r = rMin; r <= rMax; r++) {
+    const off = r * geo.kol;
+    for (let k = kMin; k <= kMax; k++) {
+      const i = off + k;
+      if (state.eigenaar[i] === -1 && (k - dk0) * (k - dk0) + (r - dr0) * (r - dr0) <= 9) uit.push(geo.tegels[i]);
+    }
+  }
+  uit.sort((a, b) => Math.hypot(a.k - dk0, a.r - dr0) - Math.hypot(b.k - dk0, b.r - dr0) || a.i - b.i);
+  return uit;
 }
 
 export function beweegEenheden(state, landIdx, ids, naar) {
@@ -161,10 +319,7 @@ export function beweegEenheden(state, landIdx, ids, naar) {
     let pad = zoekPad(state, landIdx, u.t, naar, type);
     if (!pad && type.vaart) {
       // Schip naar land gestuurd: vaar naar het dichtstbijzijnde stukje water ernaast.
-      const geo = state.pack.geo;
-      const doel = geo.tegels[naar];
-      const kandidaten = geo.tegels.filter((t) => state.eigenaar[t.i] === -1 && Math.hypot(t.k - doel.k, t.r - doel.r) <= 3)
-        .sort((a, b) => Math.hypot(a.k - doel.k, a.r - doel.r) - Math.hypot(b.k - doel.k, b.r - doel.r) || a.i - b.i);
+      const kandidaten = waterKandidaten(state, naar);
       for (const k of kandidaten.slice(0, 6)) { pad = zoekPad(state, landIdx, u.t, k.i, type); if (pad) break; }
     }
     if (!pad) continue;
@@ -649,10 +804,7 @@ function aiLegerLand(state, c) {
 
 // Water naast een onbewoond vakje dat een schip vanaf 'van' echt kan bereiken (zelfde zoektocht als beweegEenheden).
 function eilandBereikbaar(state, landIdx, van, eiland, type) {
-  const geo = state.pack.geo;
-  const doel = geo.tegels[eiland];
-  const kandidaten = geo.tegels.filter((t) => state.eigenaar[t.i] === -1 && Math.hypot(t.k - doel.k, t.r - doel.r) <= 3)
-    .sort((a, b) => Math.hypot(a.k - doel.k, a.r - doel.r) - Math.hypot(b.k - doel.k, b.r - doel.r) || a.i - b.i);
+  const kandidaten = waterKandidaten(state, eiland);
   for (const k of kandidaten.slice(0, 6)) if (zoekPad(state, landIdx, van, k.i, type)) return true;
   return false;
 }

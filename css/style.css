@@ -303,6 +303,8 @@ table.vr td.r { text-align: right; font-family: var(--mono); }
 .db-doel.db-dreiging .db-kop { color: var(--slecht); }
 .db-doel.db-kans { border-left-color: var(--goed); }
 .db-doel.db-kans .db-kop { color: var(--goed); }
+.db-doel.db-hulp { border-color: rgba(240,180,41,.55); border-left-color: var(--accent); }
+.db-doel.db-hulp.db-dreiging { border-color: rgba(242,112,106,.65); border-left-color: var(--slecht); }
 .db-kop { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
 .db-titel { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-balk { height: 5px; background: #0c131b; border-radius: 3px; overflow: hidden; }
@@ -323,11 +325,20 @@ table.vr td.r { text-align: right; font-family: var(--mono); }
 .sessiekaart ul { margin: 4px 0 0; padding-left: 18px; }
 @media (max-width: 600px) {
   .doelbalk { top: 8px; left: 8px; right: 8px; width: auto; transform: none; }
-  .db-doel { grid-template-columns: 1fr 48px; padding: 5px 8px; font-size: 12px; }
-  .db-kop, .db-pct, .db-waarom, .doelbalk .db-bijna { display: none; }
+  .db-doel { grid-template-columns: 1fr 44px auto; column-gap: 6px; padding: 5px 8px; font-size: 12px; }
+  .db-kop, .db-waarom { display: none; }
+  .db-pct { font-size: 10.5px; }
+  .doelbalk .db-bijna { justify-content: flex-start; flex-wrap: nowrap; overflow: hidden; gap: 4px; }
+  .doelbalk .db-bijna .db-kop { display: none; }
+  .doelbalk .db-bijna button { font-size: 11px; padding: 2px 7px; white-space: nowrap; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+  .doelbalk .db-bijna button:nth-of-type(n+3) { display: none; }
   #kaart-wrap:has(.doelbalk:not([hidden])) .schok-banner { top: 48px; }
+  #kaart-wrap:has(.doelbalk:not([hidden]) .db-bijna) .schok-banner { top: 72px; }
   .sessiekaart { left: 8px; right: 8px; width: auto; }
 }
+.intro-lijst { list-style: none; margin: 10px 0 12px; padding: 0; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.4; }
+.intro-lijst li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 8px; background: var(--paneel-2); border: 1px solid var(--lijn); }
+.intro-lijst .il-ico { flex: 0 0 22px; text-align: center; font-size: 16px; line-height: 1.2; }
 /* ---------- eindoverzicht, speltest en dagelijkse uitdaging (src/ui/einde.js, src/ui/uitdaging.js) ---------- */
 .uitdaging-kaart { border: 1px solid var(--accent); border-radius: 10px; background: var(--paneel); padding: 14px 16px; margin: 0 0 24px; display: grid; gap: 6px; max-width: 520px; }
 .uitdaging-kaart p { margin: 0; font-size: 13px; }

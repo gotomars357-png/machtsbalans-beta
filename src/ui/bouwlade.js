@@ -426,7 +426,7 @@ export function maakBouwlade(api) {
       html = `<div class="pb-balk"><button type="button" class="pb-nee" data-lade="annuleer" aria-label="Stop met plaatsen">✗</button>`
         + `<div class="pb-midden"><span class="pb-ico" aria-hidden="true">${g?.icoon ?? ''}</span><span class="pb-tekst"><b>${esc(g?.naam ?? '')}</b> <span class="zacht">${kosten}</span>`
         + `<span class="pb-status ${st.niveau}">${esc(st.zin)}</span></span></div>`
-        + `<button type="button" class="pb-ja" data-lade="bevestig" aria-label="Bouw hier"${st.ok && !s.replay ? '' : ' disabled'}>✓</button></div>`;
+        + `<button type="button" class="pb-ja${st.ok && st.niveau === 'groen' && !s.replay ? ' klaar' : ''}" data-lade="bevestig" aria-label="Bouw hier"${st.ok && !s.replay ? '' : ' disabled'}>✓</button></div>`;
     } else {
       const k = ladeKosten(s);
       const c = s.landen[s.speler];
@@ -465,6 +465,8 @@ export function maakBouwlade(api) {
     const tel = n ? `${n}/${s.pack.model.max_bouw}` : '';
     const telEl = knop.querySelector('.bk-tel');
     if (telEl && telEl.textContent !== tel) telEl.textContent = tel;
+    const adv = !s.replay && !s.uitkomst && n < s.pack.model.max_bouw ? aanbevolen(s) : null;
+    knop.classList.toggle('heeft-advies', !!(adv && bouwKaartData(s, adv.gebouw).kan));
     knop.hidden = b.stand !== 'dicht' || !!s.replay; // review: in replay valt er niets te bouwen
     // Review: draait het scherm naar liggend (> 600 px), dan ook de vaste kaart, de ruimtehouder en de lade-inhoud
     // opruimen; anders stonden die bij terugdraaien nog als spook over de pagina tot de volgende renderUI.

@@ -404,6 +404,7 @@ function gloedSprite(r, g, b) {
 
 export class LevenLaag {
   constructor() {
+    this.lichtStand = false; // C19: lichte stand (kwaliteit.js): elk tweede voertuig en elke tweede mens
     // De klok van dit beeld in seconden: nu / 1000 van map.js (één klok voor de hele kaart; geen eigen klok meer).
     this.klok = 0;
     this.state = null;
@@ -779,6 +780,9 @@ export class LevenLaag {
     c.restore();
   }
 
+  // C19: de lichte stand (zetKwaliteit in map.js): alleen het tekenen wordt dunner, de ritten blijven gelijk.
+  zetLicht(aan) { this.lichtStand = !!aan; }
+
   // ---------- wat de andere lagen van het verkeer mogen weten (c12-plan §3.0) ----------
 
   // De ritten van nu: per voertuig { sleutel, rit, land, soort, van, doel, ... } (zie pakUit in ritten.js).
@@ -894,6 +898,7 @@ export class LevenLaag {
     for (let v = 0; v < R.n; v++) {
       const o4 = v * 4;
       if (box[o4] > x1 || box[o4 + 2] < x0 || box[o4 + 1] > y1 || box[o4 + 3] < y0) continue;
+      if (this.lichtStand && (v & 1)) continue; // C19: lichte stand tekent elk tweede voertuig
       const soort = soorten[v], klein = soort === 0 || soort === 4;
       let a = klein ? kleinA : 1;
       if (a <= 0.02) continue;
@@ -1618,6 +1623,7 @@ export class LevenLaag {
   // hx, hy: looprichting (0, 0 staat stil), fase: eigen pas en armzwaai, houding: 0 lopen, 1 staan, 2 praten.
   zetMens(wx, wy, kleding, huid, scherm = 0, hx = 0, hy = 0, fase = 0, houding = 0) {
     if (this.nMens >= PLAFOND.mensen) return false;
+    if (this.lichtStand && fase > 0.5) return false; // C19: lichte stand tekent ongeveer de helft van de mensen (vaste fase per persoon: geen geflikker)
     const x = wx * this.sc + this.ox, y = wy * this.sc + this.oy;
     if (x < -10 || y < -10 || x > this.w + 10 || y > this.h + 10) return false;
     const o = this.nMens++ * MENS, b = this.mens;

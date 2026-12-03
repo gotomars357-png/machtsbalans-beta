@@ -233,8 +233,17 @@ export function maakHulpknop(api) {
   }
 
   // De knop die de speler zelf als laatste tikt, laten gloeien (en op de telefoon in beeld brengen).
+  let gloedTimer = null;
+  function stopGloedStand() {
+    if (gloedTimer) { clearTimeout(gloedTimer); gloedTimer = null; }
+    document.body.classList.remove('hk-gloed-actief');
+  }
   function gloei(q) {
     if (!q) return;
+    api.krant?.verberg?.();
+    document.body.classList.add('hk-gloed-actief');
+    if (gloedTimer) clearTimeout(gloedTimer);
+    gloedTimer = setTimeout(stopGloedStand, 6000);
     const zoek = (n) => {
       const el = document.querySelector(q);
       if (el) {
@@ -248,13 +257,10 @@ export function maakHulpknop(api) {
     requestAnimationFrame(() => zoek(20));
   }
 
-  function doe() {
-    const keuze = h.keuze;
-    const k = keuze?.lijst[keuze.i];
+  function voerStapUit(k) {
     const s = ui.state;
     if (!k || !s || s.replay || s.uitkomst) return;
-    meld('doe');
-    sluit();
+    api.krant?.verberg?.();
     const d = k.doe ?? {};
     h.gedaan = d.type === 'geen' ? null : { sleutel: k.sleutel, soort: k.soort, type: k.eerste?.type ?? k.order?.(s)?.type ?? null, tot: nu() + KLAAR_MS };
     if (d.type === 'bouw') {
@@ -273,6 +279,16 @@ export function maakHulpknop(api) {
       api.wijzer?.voerUit?.({ actie: { type: 'zoalsthuis' }, gebied: d.gebied, tegel: d.tegel });
     }
     ui.dirty = true;
+  }
+
+  function doe() {
+    const keuze = h.keuze;
+    const k = keuze?.lijst[keuze.i];
+    const s = ui.state;
+    if (!k || !s || s.replay || s.uitkomst) return;
+    meld('doe');
+    sluit();
+    voerStapUit(k);
   }
 
   kaart.addEventListener('click', (e) => {
@@ -295,6 +311,7 @@ export function maakHulpknop(api) {
     if (!g || !d?.ok || nu() > g.tot) return;
     if (g.type && d.order?.type !== g.type) return;
     h.gedaan = null;
+    stopGloedStand();
     api.toast?.(TEKST.goedZo, 'goed');
   });
 
@@ -332,6 +349,7 @@ export function maakHulpknop(api) {
       h.antwoord = null;
       h.achterDag = null;
       h.gedaan = null;
+      stopGloedStand();
       if (h.keuze) sluit();
       zetStand('grijs');
     }
@@ -362,7 +380,28 @@ export function maakHulpknop(api) {
 
   api.wijzer?.zetHulp?.(() => h.stand !== 'grijs');
 
-  const uit = { open, sluit, stand: () => h.stand, isOpen: () => !!h.keuze && !kaart.hidden, keuze: () => h.keuze, geheugen: h };
+  // Eensgezind met de doelbalk (C18 open punt #4): zolang ? oplicht (goud of gevaar) geeft aanrader() de beste stap,
+  // zodat de doelbalk en ? elkaar niet tegenspreken en één tik direct naar dezelfde stap gaat.
+  function aanrader() {
+    const s = ui.state;
+    if (!s || s.replay || s.uitkomst || h.stand === 'grijs') return null;
+    const antw = h.antwoord && h.antwoord.potje === potjeVan(s) ? h.antwoord : null;
+    const k = lijstVoor(s, antw)[0];
+    if (!k || k.doe?.type === 'geen') return null;
+    return {
+      id: `hulp:${k.sleutel}`,
+      soort: h.stand === 'gevaar' ? 'dreiging' : 'beslissen',
+      titel: k.wat,
+      waarom: k.gerekend && k.regel3 ? k.regel3 : k.waarom,
+      voortgang: null,
+      stand: h.stand,
+      hulp: true,
+      // Een tik op de doelbalk opent het ?-kaartje (wat, waarom, opbrengst); "Doe het" blijft de bewuste tweede tik.
+      open: () => { if (!h.keuze) open(); },
+    };
+  }
+
+  const uit = { open, sluit, stand: () => h.stand, isOpen: () => !!h.keuze && !kaart.hidden, keuze: () => h.keuze, geheugen: h, aanrader };
   window.machtsbalansHulp = uit; // voor de console en tools/kijk.mjs (zoals window.machtsbalans)
   return uit;
 }

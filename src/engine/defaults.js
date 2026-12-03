@@ -114,16 +114,16 @@ export const DEFAULT_MODEL = {
   brandhaard_afkoeling: 120,    // dezelfde soort komt in hetzelfde land pas na zoveel dagen terug
   brandhaard_ai_drempel: 20,    // vanaf deze druk pakt een AI-land een haard aan (vóór de eerste trap op 33)
   brandhaard_stilte: 80,        // na zoveel stille dagen bij de speler (geen haard, gebeurtenis of oorlog) loopt de kans op
-  // C18c Meegroeiend (alleen met instellingen.meegroeiend): wie ver voorstaat in voortgang naar zijn beste winroute,
-  // wekt wantrouwen bij de zwevende landen; na een zware klap volgt een wapenrust. Zie src/engine/bijsturing.js.
-  // Per moeilijkheid: leider_rem (AI-blok als leider), speler_rem (jij als leider), steun_max, rust_oorlog.
+  // C18c + adaptief niveau: wie ver voorstaat of snel oprukt wekt wantrouwen en tegenwicht; vreedzame, groeiende
+  // blokken stralen aantrekkingskracht uit; technologie kent koploperswrijving en symmetrische kennisverspreiding;
+  // na een zware klap volgt een wapenrust. Alles is data-gedreven en begrensd. Zie src/engine/bijsturing.js.
   meegroeiend: {
     rem_vanaf: 0.15, // voorsprong (in voortgang naar de beste winroute) waarboven het wantrouwen begint
     rem_min: 0.5, // de invloed van een leider zakt nooit verder dan dit
-    speler_rem_vanaf: 0.3, // de speler als leider: de rem begint pas bij deze voorsprong (anders kost hij net-gewonnen potjes)
-    steun_vanaf: 0.2, // achterstand op de leider waarboven de zwevende landen een tegenwicht zoeken
-    steun_ai: 1, // 1: ook een AI-blok dat ver achter staat krijgt steun (0: alleen de speler)
-    steun_helling: 1.0, // zoveel extra invloed per punt achterstand boven steun_vanaf (tot steun_max)
+    speler_rem_vanaf: 0.15, // de speler als leider: wantrouwen begint vanaf deze voorsprong
+    steun_vanaf: 0.15, // achterstand op de leider waarboven de zwevende landen een tegenwicht zoeken
+    steun_ai: 1, // schaal voor tegenwicht-steun van achtervolgende AI-blokken (0 = uit, 1 = gelijk aan speler)
+    steun_helling: 1.2, // zoveel extra invloed per punt achterstand boven steun_vanaf (tot steun_max)
     trek: 1, // 1: de factor geldt ook voor de vanzelf werkende aantrekkingskracht (buren en blokzwaartekracht)
     stap_per_dag: 0.01, // de factor beweegt hooguit zoveel per dag
     melding_aan: 0.05, // een rem of steun wordt gemeld zodra de factor zoveel van 1 afwijkt
@@ -133,14 +133,66 @@ export const DEFAULT_MODEL = {
     gevaar_dagen: 90, // ernst 'gevaar': een AI-blok wint naar verwachting binnen zoveel dagen
     gevaar_stab: 15, // of: al een revolutie gehad en de stabiliteit onder deze waarde
     gevaar_oorlog: 0.6, // of: in oorlog en jouw leger is minder dan dit deel van het hunne
-    trend_dagen: 60, // over zoveel dagen kijkt de schatting naar de trend
+    trend_dagen: 60, // over zoveel dagen kijkt de schatting naar de trend en het opmarstempo
     rust_dagen: 60, // zo lang duurt de wapenrust na een zware klap
     rust_interval: 200, // hooguit eens per zoveel dagen
     rust_y_verlies: 0.25, // een zware klap: zoveel van je productie kwijt binnen rust_y_dagen
     rust_y_dagen: 60,
-    makkelijk: { leider_rem: 1.8, speler_rem: 0.2, speler_rem_vanaf: 0.15, steun_max: 1.15, steun_ai: 0, rust_oorlog: 0.2 },
-    normaal: { leider_rem: 1.5, speler_rem: 0.3, steun_max: 1.0, rust_oorlog: 0.3 },
-    moeilijk: { leider_rem: 1.5, speler_rem: 0.5, steun_max: 1.0, rust_oorlog: 0.6 },
+    // Tempo- en drukgevoeligheid (snelle opmars over trend_dagen wekt eerder wantrouwen en tegenwicht):
+    tempo_drempel: 0.12, // voortgangsstijging binnen trend_dagen waarboven snelle opmars meetelt
+    tempo_gewicht: 0.65, // hoeveel extra effectieve voorsprong snelle opmars geeft
+    // Symmetrische tech-koploperswrijving en kennisverspreiding langs handelsroutes:
+    tech_rem_vanaf: 0.06, // tech- of algemene voorsprong waarboven pionierswrijving begint
+    tech_rem_min: 0.35, // techgroei van een koploper zakt nooit onder dit deel
+    tech_steun_max: 1.25, // maximale inhaal-efficiëntie voor actief onderzoekende achterlopers
+    tech_diffusie: 0.0032, // dagelijkse kennisverspreiding naar actief groeiende, stabiele landen die achterlopen op maxA
+    tech_diffusie_stab: 30, // minimale stabiliteit voor kennisverspreiding
+    tech_diffusie_groei: 1.15, // minimale Y/startY om als actief groeiend mee te tellen (stilstand = 0)
+    // Symmetrische welvaartsaantrekking: vreedzame, stabiele, groeiende blokken trekken buren langs handelsroutes aan.
+    welvaart_trek: 0.30, // maximale dagelijkse loyaliteitstrek op verbonden zwevende landen
+    welvaart_groei: 1.32, // minimale groei (Y/startY) van de blokleider voor uitstraling
+    welvaart_stab: 38, // minimale stabiliteit van de blokleider
+    welvaart_spanning: 20, // vanaf deze blokspanning vervalt de vreedzame aantrekkingskracht
+    // Veerkracht bij achterstand (dempt AI-oorlogskans bij aanhoudende achterstand ook zonder zware klap):
+    achter_oorlog: 0.60,
+    makkelijk: {
+      leider_rem: 2.0, speler_rem: 0.25, speler_rem_vanaf: 0.25, steun_max: 1.25, steun_ai: 0.0,
+      tech_rem: 2.6, speler_tech_rem: 0.30, tech_rem_min: 0.30, tech_steun_max: 1.30, tech_diffusie: 0.0042,
+      welvaart_trek: 0.35, rust_oorlog: 0.2, achter_oorlog: 0.45,
+    },
+    normaal: {
+      leider_rem: 1.9, speler_rem: 0.45, speler_rem_vanaf: 0.24, steun_max: 1.25, steun_ai: 0.0,
+      tech_rem: 2.5, speler_tech_rem: 0.65, tech_rem_min: 0.30, tech_steun_max: 1.22, tech_diffusie: 0.0024,
+      welvaart_trek: 0.21, rust_oorlog: 0.3, achter_oorlog: 0.58,
+    },
+    moeilijk: {
+      leider_rem: 1.0, speler_rem: 1.35, speler_rem_vanaf: 0.12, steun_max: 1.28, steun_ai: 0.80,
+      tech_rem: 1.3, speler_tech_rem: 1.15, tech_rem_min: 0.45, tech_steun_max: 1.12, tech_diffusie: 0.0018,
+      welvaart_trek: 0.18, rust_oorlog: 0.6, achter_oorlog: 0.88,
+    },
+    speelstijlen: {
+      rustig: {
+        naam: 'Rustig opbouwen',
+        uitleg: 'Meer ademruimte voor opbouw; koplopers krijgen sterker tegenwind.',
+        leider_rem: 1.3, speler_rem: 0.55, speler_rem_vanaf: 1.35, steun_schaal: 1.15, steun_ai: 0.2,
+        tech_rem: 1.3, speler_tech_rem: 0.55, tech_diffusie: 1.25, welvaart_trek: 1.05,
+        rust_oorlog: 0.7, achter_oorlog: 0.75,
+      },
+      meegroeiend: {
+        naam: 'Meegroeiend',
+        uitleg: 'De wereld stemt zich soepel af op jouw tempo en stand.',
+        leider_rem: 1, speler_rem: 1, speler_rem_vanaf: 1, steun_schaal: 1, steun_ai: 1,
+        tech_rem: 1, speler_tech_rem: 1, tech_diffusie: 1, welvaart_trek: 1,
+        rust_oorlog: 1, achter_oorlog: 1,
+      },
+      scherp: {
+        naam: 'Scherp uitdagen',
+        uitleg: 'Alerte rivalen en snellere tegenwind zodra jij voorloopt.',
+        leider_rem: 0.65, speler_rem: 1.35, speler_rem_vanaf: 0.75, steun_schaal: 0.9, steun_ai: 1.25,
+        tech_rem: 0.65, speler_tech_rem: 1.3, tech_diffusie: 0.7, welvaart_trek: 0.7,
+        rust_oorlog: 1.35, achter_oorlog: 1.25,
+      },
+    },
   },
   // Verbouwen en slopen (C15c). Per niveau (1, 2, 3): effect, verbruik en onderhoud als factor op het gebouw.
   // kosten en bouwtijd per stap (1→2, 2→3) als factor op de bouwkosten en bouwtijd; tijdens = kracht tijdens de verbouwing.

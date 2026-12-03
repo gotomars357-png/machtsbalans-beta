@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/gebieden.css">
   <link rel="stylesheet" href="css/wijzer.css">
   <link rel="stylesheet" href="css/hulpknop.css">
+  <link rel="stylesheet" href="css/momentum.css">
 </head>
 <body>
   <!-- Startscherm: wereld kiezen, validatie zien, instellingen -->
@@ -30,7 +31,7 @@
       <header class="start-head">
         <div class="logo">MACHTSBALANS</div>
         <p class="tagline">Bouw eerst een economie. Koop dan invloed. Geweld is de duurste optie.</p>
-        <p class="proto">Prototype economielus · engine <span id="engine-versie"></span></p>
+        <p class="proto">Strategie op een levende kaart · versie <span id="engine-versie"></span></p>
       </header>
       <!-- Dagelijkse uitdaging: gevuld door src/ui/uitdaging.js -->
       <div id="uitdaging" class="uitdaging-kaart" hidden></div>
@@ -54,7 +55,15 @@
               </select>
             </label>
             <label>Seed <input id="opt-seed" type="number" value="2026"></label>
-            <label class="check meegroeiend" title="Wie ver voorstaat, krijgt meer tegenwind. Jij ook. Na een zware klap krijg je even rust."><input id="opt-meegroeiend" type="checkbox" checked> <span>Meegroeiend<small>Wie ver voorstaat, krijgt meer tegenwind. Jij ook.</small></span></label>
+            <label class="meegroeiend" title="Hoe de wereld op jouw tempo en stand reageert. Je kunt de stijl tijdens het spel wisselen (paneel Blokken).">Speelstijl
+              <select id="opt-speelstijl" style="min-height:44px">
+                <option value="rustig">Rustig opbouwen</option>
+                <option value="meegroeiend" selected>Meegroeiend</option>
+                <option value="scherp">Scherp uitdagen</option>
+                <option value="vast">Vaste regels (geen bijsturing)</option>
+              </select>
+              <small id="speelstijl-uitleg">De wereld stemt zich soepel af op jouw tempo en stand.</small>
+            </label>
             <label class="check"><input id="opt-onboarding" type="checkbox" checked> Fasen en onboarding</label>
             <label class="check"><input id="opt-events" type="checkbox" checked> Gebeurtenissen</label>
             <label class="check"><input id="opt-schokken" type="checkbox" checked> Wereldschokken</label>
