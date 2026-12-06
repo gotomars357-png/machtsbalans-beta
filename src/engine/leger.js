@@ -9,6 +9,8 @@ import {
 import { regimeEffect } from './regimes.js';
 import { moraalFactor } from './media.js';
 import { bijsturingFactor } from './bijsturing.js';
+import { aiMaritiemActief } from './aiplan.js';
+import { verdragEffect, verdragBijOorlog, verdragAfschrikking, verdragBlokkeertAiOorlog } from './verdragen.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const TERREIN_KOSTEN = { vlakte: 1, kust: 1, bos: 1.5, berg: 2.2 };
@@ -483,6 +485,7 @@ export function verklaarOorlog(state, payerIdx, doelIdx, e, st) {
   blokVan(state, payer.blok).spanning += e.spanning ?? 30;
   if (!pb.startsWith('land:')) blokVan(state, pb).spanning += e.spanning ?? 30;
   state.oorlogen.push({ a: pa, b: pb, start: state.dag, aanvaller: pa });
+  verdragBijOorlog(state, payerIdx, doelIdx);
   state.afkoeling[`${payer.blok}|${e.id}`] = state.dag + (e.afkoeling ?? 60);
   state.escalaties.push({ blok: payer.blok, doel: t.idx, trede: e.trede, dag: state.dag });
   const speler = payerIdx === state.speler || pb === state.spelerBlok || pb === `land:${state.speler}`;
@@ -567,7 +570,7 @@ export function legerTick(state) {
     if (!best) continue;
     const aanvaller = state.landen[u.land], verdediger = state.landen[best.land];
     const terrein = TERREIN_DEKKING[geo.tegels[best.t].terrein] ?? 1;
-    const thuis = state.eigenaar[best.t] === best.land ? 0.9 : 1;
+    const thuis = state.eigenaar[best.t] === best.land ? 0.9 * (1 - verdragEffect(state, verdediger, 'verdediging_bonus')) : 1;
     const tech = Math.pow(aanvaller.A / verdediger.A, 0.5);
     const aa = e.vliegt ? regimeEffect(state, verdediger, 'luchtafweer') : 0;
     const dmg = e.aanval * (u.hp / eenheidType(state, u.type).hp * 0.5 + 0.5) * (0.85 + 0.3 * nextRandom(state)) * tech * terrein * thuis * moraalFactor(aanvaller) * (aa ? 1 - Math.min(0.6, aa) : 1);
@@ -815,9 +818,10 @@ function aiHavenBouwen(state, c, kolonist, pers) {
   const M = state.pack.model;
   const geo = state.pack.geo;
   const havenId = kolonist.gebouw;
-  if (state.dag < M.ai_kolonie_start) return;
+  const maritiem = aiMaritiemActief(state, c);
+  if (state.dag < (maritiem ? Math.round(M.ai_kolonie_start * 0.75) : M.ai_kolonie_start)) return;
   if (c.plaatsingen.some((p) => p.g === havenId) || c.bouw.some((b) => b.gebouw === havenId)) return;
-  if (c.voorraad[state.pack.rollen.geld] < (pers.reserve ?? 100) * 3 || nextRandom(state) >= 0.15) return;
+  if (c.voorraad[state.pack.rollen.geld] < (pers.reserve ?? 100) * (maritiem ? 2 : 3) || nextRandom(state) >= (maritiem ? 0.3 : 0.15)) return;
   const vrij = geo.onbewoond.filter((i) => state.eigenaar[i] === -2);
   const afstand = (t) => Math.min(...vrij.map((i) => Math.hypot(geo.tegels[i].k - geo.tegels[t].k, geo.tegels[i].r - geo.tegels[t].r)));
   const kust = state.landTegels[c.idx].filter((t) => geo.tegels[t].terrein === 'kust' && !state.bezet[t])
@@ -845,7 +849,8 @@ function aiKolonisatie(state, c, alle, pers) {
       if (beweegEenheden(state, c.idx, [u.id], d).ok) break;
     }
   }
-  if (!schepen.length && !c.training.some((x) => x.type === kolonist.id) && c.voorraad[state.pack.rollen.geld] > (pers.reserve ?? 100) * 2 && nextRandom(state) < 0.06) {
+  const maritiem = aiMaritiemActief(state, c);
+  if (!schepen.length && !c.training.some((x) => x.type === kolonist.id) && c.voorraad[state.pack.rollen.geld] > (pers.reserve ?? 100) * (maritiem ? 1.5 : 2) && nextRandom(state) < (maritiem ? 0.14 : 0.06)) {
     if (trainStatus(state, c.idx, kolonist.id).ok) train(state, c.idx, kolonist.id);
   }
 }
@@ -911,8 +916,9 @@ export function aiOorlogsbeslissingen(state) {
     for (const n of [...buren].sort((x, y) => x - y)) {
       const t = state.landen[n];
       if (partij(state, t) === b.id) continue;
-      const hun = partijSterkte(state, partij(state, t)) + 5;
+      const hun = partijSterkte(state, partij(state, t)) + verdragAfschrikking(state, t.idx, b.id) + 5;
       const verhouding = eigen / hun;
+      if (verdragBlokkeertAiOorlog(state, leider.idx, t.idx, verhouding)) continue;
       // De speler en zijn blok zijn de rivaal van de AI-blokken: bij overmacht gaat de oorlog daarheen.
       const rivaal = partij(state, t) === spelerPartij;
       const score = verhouding * (rivaal ? 100 : 1) * (t.Y + 50);

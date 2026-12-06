@@ -4,6 +4,7 @@
 import { nextRandom } from './rng.js';
 import { log, kanBetalen, betaal } from './sim.js';
 import { specEffect, doorbraakEffect } from './doorbraken.js';
+import { verdragEffect } from './verdragen.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -19,7 +20,8 @@ export function regimeEffect(state, c, veld, standaard = 0) {
   const r = c.rivaalLes ? state.pack.rivaalIndex?.[c.rivaalLes]?.effecten?.[veld] ?? 0 : 0;
   const sp = specEffect(state, c, veld);
   const db = doorbraakEffect(state, c, veld);
-  return basis + d + r + sp + db;
+  const vd = verdragEffect(state, c, veld);
+  return basis + d + r + sp + db + vd;
 }
 
 // De doctrine van een land (alleen de speler kan er een hebben), of null.

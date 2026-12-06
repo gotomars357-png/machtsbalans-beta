@@ -51,8 +51,6 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const zoomMaxVan = (view) => maxZoomVoor(view?.kwTrap || 0); // C19: ook voor tests die een methode van KaartView op een los object aanroepen
 const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
-const NAAMBORD_MARGE = 6; // C21a: raakvlak links en rechts van het naambordje van een hoofdstad (px)
-
 export class KaartView {
   constructor(canvas, wrap, opties) {
     this.canvas = canvas;
@@ -144,7 +142,7 @@ export class KaartView {
           if (this.bouwModus) { this.sleep = null; this.rechts(e); return; }
           this.sleep.gebied = true;
           this.sleep.lang = true;
-          globalThis.machtsbalansTril?.(15); // C21a: via tril() in geluidstart.js (geluid aan, geen minder beweging)
+          navigator.vibrate?.(15);
         }, 550);
       }
     });
@@ -574,44 +572,12 @@ export class KaartView {
     const [wx, wy] = this.muisWereld(e);
     const t = tegelOp(this.geo, wx, wy);
     if (this.bouwModus) { this.bouwKlik(e, t); return; }
-    // C21a: doelmodus van de legerbalk (Ga naar / Val aan): deze tik doet wat een rechtsklik op dit punt doet.
-    if (this.doelModus && this.opties.onDoel?.(t)) return;
     const eigen = this.eenheidOp(wx, wy, this.state.speler);
     if (eigen != null) { this.opties.onKlikEenheid(eigen, shift); return; }
     if (this.levend?.klikVoertuig(e, this, wx, wy)) return;
     if (this.selectie?.size && !shift) { this.selectie.clear(); }
     const r = this.wrap.getBoundingClientRect();
-    // C21a: een tik op het naambordje van een hoofdstad gaat naar die hoofdstad, ook als het bordje over de tegel
-    // erboven ligt. Vóór de tegel onder de vinger.
-    const cr = this.canvas.getBoundingClientRect();
-    const bord = this.naambordOp(e.clientX - cr.left, e.clientY - cr.top);
-    if (bord) { this.opties.onSelect(bord.land, bord.t, e.clientX - r.left, e.clientY - r.top); return; }
     this.opties.onSelect(this.landOp(wx, wy), t, e.clientX - r.left, e.clientY - r.top);
-  }
-
-  // C21a: welk naambordje van een hoofdstad ligt op schermpunt (sx, sy)? Alleen ingezoomd (zoom >= 1.5): dan staat het
-  // bordje in de bovenste helft van de eigen hoofdstadtegel, zoals tekenStrategisch het tekent. Het raakvlak is de
-  // letterhoogte (12 px boven tot 4 px onder de grondlijn), links en rechts NAAMBORD_MARGE breder. Niet hoger: dan
-  // blijft het midden van de tegel erboven (bijvoorbeeld een centrale) aan te tikken. Het laatst getekende bordje
-  // ligt bovenop, dus dat telt eerst.
-  naambordOp(sx, sy) {
-    const s = this.state;
-    if (!s || this.zoom < 1.5 || !isFinite(sx) || !isFinite(sy)) return null;
-    const c = this.canvas.getContext?.('2d');
-    for (let i = s.landen.length - 1; i >= 0; i--) {
-      const l = s.landen[i];
-      const t = this.geo.hoofdstad[l.idx];
-      const h = this.geo.tegels[t];
-      if (!h || !this.midden?.[l.idx]) continue;
-      const [x, y] = this.naarScherm(h.x, h.y - this.geo.T * 0.32);
-      const leider = s.blokken.some((b) => b.leider === l.idx);
-      const naam = (l.idx === s.speler ? '★ ' : leider ? '◆ ' : '') + l.naam + ` ${s.pack.regimes[l.regime]?.icoon ?? ''}`;
-      let w = naam.length * 7.5;
-      if (c?.measureText) { c.font = `${l.idx === s.speler ? 700 : 600} 13px -apple-system, Segoe UI, sans-serif`; const m = c.measureText(naam).width; if (m > 0) w = m; }
-      const M = NAAMBORD_MARGE;
-      if (sx >= x - w / 2 - M && sx <= x + w / 2 + M && sy >= y - 12 && sy <= y + 4) return { land: l.idx, t };
-    }
-    return null;
   }
 
   // C14b: in bouwmodus plaatst een muisklik meteen; op touch toont de eerste tik het voorbeeld en de tooltip (die zet

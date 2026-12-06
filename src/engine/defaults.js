@@ -23,6 +23,7 @@ export const DEFAULT_FILES = {
   krant: 'story/krant.json',
   rivalen: 'actors/rivalen.json',
   doorbraken: 'economy/doorbraken.json',
+  verdragen: 'diplomatie/verdragen.json',
 };
 
 export const TOEGESTANE_LICENTIES = ['CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0', 'MIT'];
@@ -204,6 +205,81 @@ export const DEFAULT_MODEL = {
     sloop_stabiliteit: { woningen: { waarde: -5, dagen: 60 }, maatschappij: { waarde: -2, dagen: 40 } },
   },
   doorbraak_max: 3,           // maximaal aantal landelijke doorbraken per potje (keuze-identiteit)
+  // C21 Slimme AI: data-gedreven langetermijnplannen, gebouw-specialisaties en landelijke doorbraken (alleen actief met instellingen.aiPlannen).
+  ai_plannen: {
+    herzien_dagen: 60,        // periodieke evaluatie van elk AI-blok
+    min_houd_dagen: 40,       // minimale houdduur van een koers tegen geflipper
+    verbouw_vanaf_dag: 90,    // vanaf deze dag verbouwen AI-landen ook proactief een passend kerngebouw (1 -> 2)
+    verbouw_reserve: 1.5,     // factor bovenop bouwReserve voor proactieve specialisatie-verbouw
+    doorbraak_reserve: 120,   // extra geldreserve boven bouwReserve voordat een AI-kernland een doorbraak start
+    speler_dreiging: 0.65,    // vanaf deze winroute-voortgang van de speler stuurt de grootste rivaal bij
+    noodrem_voorsprong: 0.78, // vanaf deze winroute-voortgang van de speler schakelt een achterblijvende rivaal op noodrem
+    noodrem_stab: 42,         // stabiliteit waaronder een AI-blok naar noodrem/verdediging gaat
+    noodrem_media: 25,        // vijandige media of complotdruk waarboven een AI-blok zich verdedigt
+    maritiem_eilanden: 20,    // minimaal aantal vrije onbewoonde vakjes om maritieme expansie te overwegen
+    koersen: {
+      economie: {
+        naam: 'Economische grootmacht', icoon: '🏭',
+        kort: 'Investeert zwaar in industrie, energie en handelsinkomsten.',
+        tegenzet: 'Cyberaanval op stroomnet/industrie, economische druk of handel wegtrekken.',
+        tech_factor: 0.85, invloed_factor: 0.9, reserve_factor: 0.85, media_factor: 0.85, druk_factor: 0.85,
+        hefboom_voorkeur: ['handel', 'kapitaal'],
+        doorbraken: ['slim_stroomnet', 'slimme_havens', 'deepfake_filter', 'luchtafweer', 'satelliet_tv'],
+        spec_voorkeur: {
+          centrale: 'kern', olieveld: 'diepboring', industrie: 'automatisering', zware_industrie: 'automatisering',
+          haven: 'handelsknooppunt', woonwijk: 'hoogbouw', omroep: 'onafhankelijk', boerderij: 'intensief', landbouw: 'intensief',
+        },
+      },
+      tech: {
+        naam: 'Technologische voorsprong', icoon: '🔬',
+        kort: 'Jaagt op chipproductie, onderzoek en snelle technologiegroei.',
+        tegenzet: 'Cyberaanval op energie/onderzoek, complotdruk op stabiliteit of zelf tech versnellen.',
+        tech_factor: 1.7, invloed_factor: 0.85, reserve_factor: 0.95, media_factor: 0.85, druk_factor: 0.8,
+        hefboom_voorkeur: ['technologie', 'kapitaal', 'handel'],
+        doorbraken: ['slim_stroomnet', 'deepfake_filter', 'slimme_havens', 'satelliet_tv', 'luchtafweer'],
+        spec_voorkeur: {
+          centrale: 'kern', olieveld: 'diepboring', industrie: 'automatisering', zware_industrie: 'automatisering',
+          haven: 'handelsknooppunt', woonwijk: 'groen', omroep: 'onafhankelijk', boerderij: 'kringloop', landbouw: 'kringloop',
+        },
+      },
+      diplomatie: {
+        naam: 'Diplomatiek blok', icoon: '🤝',
+        kort: 'Spaart voor invloed, media-aanwezigheid en het binnenhalen van zwevende landen.',
+        tegenzet: 'Factcheck, weerbaarheid en tegenbieden in zwevende landen; Satelliet-tv verhoogt hun complotdruk.',
+        tech_factor: 0.8, invloed_factor: 1.35, reserve_factor: 1.25, media_factor: 1.4, druk_factor: 1.0,
+        hefboom_voorkeur: ['handel', 'kapitaal', 'veiligheid'],
+        doorbraken: ['satelliet_tv', 'slimme_havens', 'deepfake_filter', 'slim_stroomnet', 'luchtafweer'],
+        spec_voorkeur: {
+          centrale: 'gas', olieveld: 'raffinaderij', industrie: 'circulair', zware_industrie: 'circulair',
+          haven: 'handelsknooppunt', woonwijk: 'groen', omroep: 'staatszender', boerderij: 'kringloop', landbouw: 'kringloop',
+        },
+      },
+      maritiem: {
+        naam: 'Maritieme expansie', icoon: '⚓',
+        kort: 'Richt zich op havens, zeehandel en vroege overzeese kolonies.',
+        tegenzet: 'Snel zelf eilanden koloniseren, vloot paraat houden en havens met cyber of druk raken.',
+        tech_factor: 0.9, invloed_factor: 1.05, reserve_factor: 0.95, media_factor: 0.95, druk_factor: 1.05,
+        hefboom_voorkeur: ['handel', 'veiligheid'],
+        doorbraken: ['slimme_havens', 'luchtafweer', 'slim_stroomnet', 'satelliet_tv', 'deepfake_filter'],
+        spec_voorkeur: {
+          centrale: 'gas', olieveld: 'raffinaderij', industrie: 'circulair', zware_industrie: 'circulair',
+          haven: 'marinehaven', woonwijk: 'hoogbouw', omroep: 'onafhankelijk', boerderij: 'intensief', landbouw: 'intensief',
+        },
+      },
+      noodrem: {
+        naam: 'Verdediging & noodrem', icoon: '🛡',
+        kort: 'Versterkt stabiliteit, weerbaarheid, lucht- en cyberverdediging onder druk.',
+        tegenzet: 'Economisch uitgroeien en coalitie smeden: deze verdedigingskoers kost hen handel en tempo.',
+        tech_factor: 0.75, invloed_factor: 0.85, reserve_factor: 1.15, media_factor: 0.9, druk_factor: 1.15,
+        hefboom_voorkeur: ['veiligheid', 'handel'],
+        doorbraken: ['deepfake_filter', 'luchtafweer', 'slim_stroomnet', 'satelliet_tv', 'slimme_havens'],
+        spec_voorkeur: {
+          centrale: 'kern', olieveld: 'diepboring', industrie: 'circulair', zware_industrie: 'circulair',
+          haven: 'marinehaven', woonwijk: 'groen', omroep: 'onafhankelijk', boerderij: 'kringloop', landbouw: 'kringloop',
+        },
+      },
+    },
+  },
 };
 
 export const DEFAULT_REGIMES = {
@@ -691,5 +767,77 @@ export const DEFAULT_DOORBRAKEN = [
     voordeel: 'Vijandelijke drones doen 35% minder schade, +6 strijdbereidheid en 12% goedkoper leger.',
     keerzijde: 'Militaire nadruk kost vertrouwen en handel: −2,5 stabiliteit en −6% handel.',
     effecten: { luchtafweer: 0.35, moraal: 6, leger_korting: 0.12, stabiliteit: -2.5, handel_bonus: -0.06 },
+  },
+];
+
+// Strategische verdragen met wederzijdse voordelen, doorlopende voorwaarden en breukgevolgen (C2).
+// Kosten gebruiken @-rollen zodat elk pack (ook minimaal) ze zonder extra bestanden kan gebruiken.
+export const DEFAULT_VERDRAGEN = [
+  {
+    id: 'handelsverdrag',
+    naam: 'Handelsverdrag',
+    icoon: '🤝',
+    duur: 240,
+    kosten: { '@geld': 60 },
+    onderhoud_geld: 0,
+    kort: '+14% handel, +2,5% productie en dagelijks handelsdividend.',
+    voordeel: '+14% handelsinkomsten, +2,5% productiviteit, dagelijks handelsdividend en lichte loyaliteitstrek.',
+    voorwaarde_tekst: 'Geen oorlog, escalatie of ontdekte cyber tegen elkaar; blokspanning blijft onder 45.',
+    tegenzet: '+5% gevoeliger voor geruchten; hoge spanning of druk laat het verdrag klappen.',
+    effecten: { handel_bonus: 0.14, productiviteit: 0.025, complot_gevoeligheid: 0.05 },
+    dagelijks: { handel_dividend: 0.015, handel_dividend_max: 6, loyaliteit_trek: 0.04 },
+    voorwaarden: { geen_oorlog: true, geen_escalatie: true, geen_cyber: true, max_spanning: 45, respijt_dagen: 10 },
+    breuk: { betrouwbaarheid: -18, stabiliteit: -6, derden_loyaliteit: -4, afkoeling: 180, casus_belli: 0, partner_moraal: 0 },
+  },
+  {
+    id: 'niet_aanval',
+    naam: 'Niet-aanvalsverdrag',
+    icoon: '🕊',
+    duur: 300,
+    kosten: { '@geld': 45 },
+    onderhoud_geld: 0,
+    kort: 'Minder spanning, +2 stabiliteit en wederzijdse aanvalsrem.',
+    voordeel: 'Bouwt blokspanning sneller af (−0,08/d), +2 stabiliteit en remt oorlogsverklaringen.',
+    voorwaarde_tekst: 'Geen oorlog, escalatie (trede ≥ 1), valse vlag of ontdekte cyber tegen elkaar.',
+    tegenzet: 'Bezet een verdragsslot en neemt de snelle militaire of escalatie-optie op deze flank weg.',
+    effecten: { stabiliteit: 2 },
+    dagelijks: { spanning_verval: 0.08 },
+    voorwaarden: { geen_oorlog: true, geen_escalatie: true, geen_cyber: true },
+    breuk: { betrouwbaarheid: -25, stabiliteit: -10, derden_loyaliteit: -7, afkoeling: 240, casus_belli: 180, partner_moraal: 8 },
+  },
+  {
+    id: 'verdedigingspact',
+    naam: 'Verdedigingspact',
+    icoon: '🛡',
+    duur: 360,
+    kosten: { '@geld': 90 },
+    onderhoud_geld: 1.5,
+    kort: '+5 moraal, +10% thuisverdediging, afschrikking en casus belli bij aanval.',
+    voordeel: '+5 strijdbereidheid, +10% defensieve dekking thuis, afschrikking (+40% partnersterkte) en casus belli bij aanval op je bondgenoot.',
+    voorwaarde_tekst: 'Geen vijandigheid tegen elkaar; stabiliteit van beiden blijft ≥ 25 en niet in oorlog met elkaars bondgenoten.',
+    tegenzet: 'Kost 1,5 kapitaal/dag onderhoud; onrust onder stabiliteit 25 ontbindt het pact zonder schot.',
+    effecten: { moraal: 5, verdediging_bonus: 0.1 },
+    dagelijks: { loyaliteit_trek: 0.05 },
+    voorwaarden: { geen_oorlog: true, geen_escalatie: true, geen_cyber: true, min_stabiliteit: 25, respijt_dagen: 15, geen_bondgenoot_oorlog: true },
+    breuk: { betrouwbaarheid: -30, stabiliteit: -12, derden_loyaliteit: -9, afkoeling: 240, casus_belli: 180, partner_moraal: 8 },
+    afschrikking: 0.4,
+    bijstand_casus_belli: 180,
+    bijstand_moraal: 8,
+  },
+  {
+    id: 'onderzoekspact',
+    naam: 'Onderzoekspact',
+    icoon: '🔬',
+    duur: 240,
+    kosten: { '@geld': 70, '@tech': 5 },
+    onderhoud_geld: 1.0,
+    kort: 'Snellere techgroei, kennisdeling en +0,5 cyberverdediging.',
+    voordeel: '+0,018%/d extra techgroei, wederzijdse kennisuitwisseling en +0,5 cyberverdediging.',
+    voorwaarde_tekst: 'Geen vijandigheid tegen elkaar; stabiliteit van beiden blijft ≥ 35.',
+    tegenzet: 'Deelt technologische voorsprong met de partner en kost 1 kapitaal/dag; onrust onder 35 stabiliteit breekt het pact.',
+    effecten: { tech_groei: 0.00018, cyberverdediging: 0.5 },
+    dagelijks: { tech_deling: 0.0008, tech_deling_max: 0.0005 },
+    voorwaarden: { geen_oorlog: true, geen_escalatie: true, geen_cyber: true, min_stabiliteit: 35, respijt_dagen: 15 },
+    breuk: { betrouwbaarheid: -20, stabiliteit: -7, derden_loyaliteit: -5, afkoeling: 180, casus_belli: 0, partner_moraal: 0 },
   },
 ];

@@ -4,7 +4,6 @@
 // en geeft geen orders. De rekenkant (kiesDoel, bijnaKlaar, sessieBasis, sessieOverzicht) is puur en draait ook
 // headless (tools/doelentest.mjs); maakDoelen is de DOM-kant.
 
-import { isAanraak } from './apparaat.js'; // C21a: tekst per apparaat
 import * as sim from '../engine/sim.js';
 import * as leger from '../engine/leger.js';
 import { woningCapaciteit, campagneStatus } from '../engine/samenleving.js';
@@ -65,7 +64,7 @@ export function bouwKans(s, g) {
 function bouwDoel(s, g, { id, titel, waarom, voortgang, soort = 'opbouwen' }) {
   const k = bouwKans(s, g);
   if (!k.kan) return null;
-  const spaar = k.wacht ? ` · nog ${k.mist} sparen (±${k.wacht} d)` : (isAanraak() ? ' · tik om te plaatsen' : ' · klik om te plaatsen');
+  const spaar = k.wacht ? ` · nog ${k.mist} sparen (±${k.wacht} d)` : ' · klik om te plaatsen';
   return {
     id: id ?? `bouw:${g.id}`, soort, titel: titel ?? `Bouw: ${g.naam}`, waarom: waarom + spaar,
     voortgang: voortgang ?? k.voortgang, naar: { gebouw: g.id, tab: tabVan(g), knop: `[data-actie="plaats"][data-id="${g.id}"]` },

@@ -4,7 +4,7 @@
 import {
   DEFAULT_FILES, DEFAULT_MODEL, DEFAULT_RESOURCES, DEFAULT_GEBOUWEN, DEFAULT_PERSOONLIJKHEDEN,
   DEFAULT_ACTIES, DEFAULT_VERHAAL, DEFAULT_EENHEDEN, DEFAULT_REGIMES, ZWEVEND, DEFAULT_DOCTRINES, DEFAULT_KRANT, DEFAULT_RIVALEN,
-  DEFAULT_SPECIALISATIES, DEFAULT_DOORBRAKEN,
+  DEFAULT_SPECIALISATIES, DEFAULT_DOORBRAKEN, DEFAULT_VERDRAGEN,
 } from './defaults.js';
 import { validatePack } from './validate.js';
 
@@ -22,8 +22,8 @@ export async function loadPack(basePath, readText) {
   // Met een 'bestanden'-lijst laadt de engine alleen die bestanden; zonder lijst probeert hij de standaardpaden.
   const files = meta.bestanden ? { ...meta.bestanden } : { ...DEFAULT_FILES };
   const raw = {};
-  // De tutorial, de krant, de rivalen en de doorbraken zijn stil optioneel: een pack zonder krijgt daar geen melding over.
-  const stil = new Set(['tutorial', 'krant', 'rivalen', 'doorbraken']);
+  // De tutorial, de krant, de rivalen, de doorbraken en de verdragen zijn stil optioneel: een pack zonder krijgt daar geen melding over.
+  const stil = new Set(['tutorial', 'krant', 'rivalen', 'doorbraken', 'verdragen']);
   for (const key of Object.keys(DEFAULT_FILES)) {
     if (!(key in files) && !stil.has(key)) info.push(`Geen '${key}' in het pack: standaardwaarden gebruikt.`);
   }
@@ -90,6 +90,8 @@ export function normalizePack(meta, raw, info = []) {
   p.rivaalIndex = Object.fromEntries((Array.isArray(p.rivalen) ? p.rivalen : []).filter((r) => r?.id).map((r) => [r.id, r]));
   p.doorbraken = raw.doorbraken ? clone(raw.doorbraken) : clone(DEFAULT_DOORBRAKEN);
   p.doorbraakIndex = Object.fromEntries((Array.isArray(p.doorbraken) ? p.doorbraken : []).filter((d) => d?.id).map((d) => [d.id, d]));
+  p.verdragen = raw.verdragen ? clone(raw.verdragen) : clone(DEFAULT_VERDRAGEN);
+  p.verdragIndex = Object.fromEntries((Array.isArray(p.verdragen) ? p.verdragen : []).filter((v) => v?.id).map((v) => [v.id, v]));
 
   p.rollen = {};
   for (const r of p.resources) {
@@ -129,7 +131,7 @@ export function normalizePack(meta, raw, info = []) {
     return uit;
   };
   p.eenheden = raw.eenheden ?? clone(DEFAULT_EENHEDEN);
-  const metKosten = [...p.acties.hefbomen, ...p.acties.escalatie, ...p.acties.escalatie.flatMap((e) => e.varianten || []), p.acties.deescalatie, ...p.acties.campagnes, ...p.acties.netwerken, ...p.acties.media, ...p.acties.overname, ...p.eenheden, ...(Array.isArray(p.doorbraken) ? p.doorbraken : [])];
+  const metKosten = [...p.acties.hefbomen, ...p.acties.escalatie, ...p.acties.escalatie.flatMap((e) => e.varianten || []), p.acties.deescalatie, ...p.acties.campagnes, ...p.acties.netwerken, ...p.acties.media, ...p.acties.overname, ...p.eenheden, ...(Array.isArray(p.doorbraken) ? p.doorbraken : []), ...(Array.isArray(p.verdragen) ? p.verdragen : [])];
   for (const a of metKosten) a.kosten = rolSleutels(a.kosten);
 
   p.landen = landen.map((l) => {
