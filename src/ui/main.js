@@ -13,11 +13,13 @@ import { CONTRACT, contractenVan } from '../engine/contracten.js';
 import { maakDoelen } from './doelen.js';
 import { toonEindoverzicht, startSessie, kaartGeklikt, gezondSpelen } from './einde.js';
 import { toonUitdaging } from './uitdaging.js';
+import { toonScenarios, vernieuwScenarios, maakScenarioBalk, scenarioIntroHtml } from './scenarios.js';
 import { toonHuis, gekozenDoctrine, doctrineKort, rivaalInstelling } from './huis.js';
 import { extraEffectTekst, keuzeKnop } from './dilemma.js';
 import { cyberBlok, cyberTrede } from './cyber.js';
 import { verbouwBlok, sloopplaatsBlok } from './verbouwpaneel.js';
 import { doorbrakenBlok } from './doorbraken.js';
+import { verdragenBlok, verdragenContextBlok, openVerdragVoorstellenBlok, verdragTabBadge } from './verdragen.js';
 import { specEffect, doorbraakEffect } from '../engine/doorbraken.js';
 import { brandhaardBlok, brandhaardBij } from './brandhaard.js';
 import { maakKrant } from './krant.js';
@@ -35,6 +37,7 @@ import { maakHulpknop } from './hulpknop.js'; // C18b: het vraagteken met de bes
 import { maakMomentum } from './momentum.js'; // micro-mijlpalen en viermomenten (leest alleen)
 import { maakKwaliteit } from './kwaliteit.js'; // C19: lichte stand (Menu → Beeld) en zuinige pauzelus
 import { machtsbalansRegel, bijsturingWissels, speelstijlLijst, speelstijlUitleg } from '../engine/bijsturing.js'; // C18c + niveau: Meegroeiend (leest alleen)
+import { blokKoersRegel, rivaalInzichtBlok } from './aiplanpaneel.js'; // C21: koers, doorbraken en tegenzet van AI-rivalen
 import * as leren from './leren.js'; // C16d: lokaal speelverslag, pulskaartje en afhaakvraag (alleen lezen, nooit orders)
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -97,6 +100,7 @@ async function init() {
   renderPacks();
   toonVerderKnop();
   toonUitdaging(ui.packs, startSpel);
+  toonScenarios(ui.packs, startSpel);
   toonHuis(ui.packs.find((p) => p.pack && !p.rapport.fouten.length)?.pack);
   const eerste = ui.packs.find((p) => p.pack && !p.rapport.fouten.length);
   if (eerste) kiesPack(eerste);
@@ -156,12 +160,13 @@ function leesInstellingen() {
     doctrine: gekozenDoctrine(ui.gekozenPack?.pack),
     moeilijkheid: $('#opt-moeilijkheid').value,
     onboarding: $('#opt-onboarding').checked,
-    systemen: { events: $('#opt-events').checked, schokken: $('#opt-schokken').checked, escalatie: $('#opt-escalatie').checked, brandhaarden: $('#opt-brandhaarden').checked, verbouw: true },
+    systemen: { events: $('#opt-events').checked, schokken: $('#opt-schokken').checked, escalatie: $('#opt-escalatie').checked, brandhaarden: $('#opt-brandhaarden').checked, verbouw: true, verdragen: true },
     // Rivalen met geheugen (C14): de engine kent alleen deze lijst, nooit het Huis of localStorage.
     rivalen: $('#opt-rivalen').checked ? rivaalInstelling(ui.gekozenPack?.pack) : [],
     groei: true, // C18a: lagere grondstofprijs, wereldmarkt en verkoop van overschot (altijd aan in een nieuw potje)
     meegroeiend: $('#opt-speelstijl').value !== 'vast', // C18c: de wereld bestuurt zich bij naar jouw tempo en stand
     speelstijl: $('#opt-speelstijl').value, // niveau: rustig, meegroeiend, scherp of vast
+    aiPlannen: true, // C21: slimme AI met langetermijnplannen, specialisaties en doorbraken
   };
 }
 
@@ -318,6 +323,7 @@ function startSpel(pack, inst, replay = null, geladen = null) {
   renderUI();
   startTutorial(pack, { replay, geladen });
   doelbalk.start({ geladen: !!geladen, replay: !!replay });
+  scenariobalk.start();
 }
 
 function renderLegenda() {
@@ -383,6 +389,7 @@ function frame(now) {
     for (const d of bijsturingWissels(s, (ui.bijsturing ??= {}))) window.dispatchEvent(new CustomEvent('bijsturing', { detail: d })); // C18c
     tutorialTick(now);
     doelbalk.tick(now);
+    scenariobalk.tick();
     if (ui.dirty && now - laatsteUI > 140) {
       renderUI();
       laatsteUI = now;
@@ -449,6 +456,10 @@ document.addEventListener('pointerdown', (e) => {
     case 'overname': geef({ type: 'overname', actie: d.id, doel: +d.doel }); break;
     case 'sluit-context': sluitContext(); break;
     case 'contract': geef({ type: 'contract', actie: d.id, id: +d.doel }); break;
+    case 'verdrag': ui.verdragBevestig = null; geef({ type: 'verdrag', actie: d.id, id: +d.doel }); break;
+    case 'verdrag-voorstel': ui.verdragBevestig = null; geef({ type: 'verdrag', actie: 'voorstel', soort: d.id, met: +d.doel }); break;
+    case 'verdrag-bevestig': ui.verdragBevestig = +d.doel; ui.dirty = true; renderUI(); break;
+    case 'verdrag-annuleer': ui.verdragBevestig = null; ui.dirty = true; renderUI(); break;
     case 'contract-aanbod': naKlik(() => toonContractAanbod(+d.doel)); break;
     case 'contracten': naKlik(toonContracten); break;
     case 'naar-tab': sluitContext(); if (d.doel != null) selecteer(+d.doel); zetTab(d.id); break;
@@ -658,6 +669,7 @@ function renderTabs() {
   const s = ui.state;
   const slot = { invloed: !sim.isOntgrendeld(s, 'invloed'), commandanten: !sim.isOntgrendeld(s, 'commandanten'), leger: !sim.isOntgrendeld(s, 'leger') };
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('slot', !!slot[b.dataset.tab]);
+  const vdOpen = verdragTabBadge(s); const invBtn = $('#tabs button[data-tab="invloed"]'); if (invBtn) invBtn.textContent = vdOpen ? `Invloed (${vdOpen})` : 'Invloed';
 }
 
 function volgendeFase(s, sleutel) {
@@ -980,8 +992,10 @@ function renderContext() {
         <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${b.kolonie ? `<button class="knop klein" data-actie="zoalsthuis" data-id="${t}">Bouw zoals thuis</button>` : ''}<button class="knop klein" data-actie="naar-tab" data-id="volk">Regime en samenleving</button><button class="knop klein" data-actie="naar-tab" data-id="leger">Leger</button></div>`;
     } else {
       h += `<div style="font-size:12px;margin-top:6px">Jouw media-invloed hier: <b>${(land.media[s.spelerBlok] ?? 0).toFixed(0)}</b> · loyaliteit aan jou: <b>${land.loyaliteit[s.spelerBlok]?.toFixed(0)}</b></div>
+        ${rivaalInzichtBlok(s, land, { esc, compact: true })}
         <h3 style="margin-top:10px">Media</h3>${mediaActies(land, ['belang', 'nepnieuws'])}
         <h3 style="margin-top:10px">Overname</h3>${overnameBlok(land)}
+        ${verdragenContextBlok(s, land, { esc, kostenTekst, bevestigId: ui.verdragBevestig })}
         ${contractBlok(land)}
         <div style="margin-top:6px"><button class="knop klein" data-actie="naar-tab" data-id="invloed" data-doel="${land.idx}">Alle opties in Invloed</button></div>`;
     }
@@ -1429,8 +1443,9 @@ function renderInvloed() {
   const s = ui.state;
   const P = s.pack;
   const t = s.landen[ui.sel];
+  const openVoorstellen = openVerdragVoorstellenBlok(s, { esc, kostenTekst });
   if (!t) {
-    zet('land', `<section class="blok"><h3>Invloed</h3><p style="margin:0;font-size:13px;color:#b9c6d4">Klik op een land op de kaart om het te bekijken en te bewerken.
+    zet('land', `${openVoorstellen}<section class="blok"><h3>Invloed</h3><p style="margin:0;font-size:13px;color:#b9c6d4">Klik op een land op de kaart om het te bekijken en te bewerken.
       Een land sluit zich aan bij het blok waarop het het hoogst scoort, zodra die loyaliteit boven ${P.model.drempel_alignment} komt.
       ${sim.isOntgrendeld(s, 'invloed') ? '' : `<br><br>🔒 Invloed kopen komt vrij in de fase ${esc(volgendeFase(s, 'invloed')?.naam ?? '')} (dag ${volgendeFase(s, 'invloed')?.dag ?? '?'}).`}</p></section>`);
   } else {
@@ -1438,7 +1453,7 @@ function renderInvloed() {
     const gevoelig = Object.entries(pers.gevoeligheid || {}).filter(([, v]) => v >= 1.2).map(([k]) => k);
     const ongevoelig = Object.entries(pers.gevoeligheid || {}).filter(([, v]) => v <= 0.75).map(([k]) => k);
     const isSpeler = t.idx === s.speler;
-    let h = `<section class="blok">
+    let h = `${openVoorstellen}<section class="blok">
       <div class="land-kop"><span class="naam">${isSpeler ? '★ ' : ''}${esc(t.naam)}</span>
         <span class="pil" style="border-color:${blokKleur(t.alignment)};color:${blokKleur(t.alignment)}">${esc(blokNaam(t.alignment))}</span></div>
       <div style="font-size:12px;color:var(--zacht);margin:4px 0 8px">${P.regimes[t.regime]?.icoon ?? ''} ${esc(P.regimes[t.regime]?.naam ?? '')}${t.regime === speler().regime && !isSpeler ? ' <span class="goed">(zelfde regime: invloed werkt beter)</span>' : ''} · ${esc(pers.naam)} · ${esc(t.leider)} · ${t.L.toFixed(0)} mln inwoners${t.uitspelen ? ' · <span style="color:var(--accent)">⚖ speelt blokken tegen elkaar uit</span>' : ''}</div>
@@ -1452,6 +1467,7 @@ function renderInvloed() {
       ${isSpeler ? '<p class="zacht" style="font-size:12px;margin:8px 0 0">Dit is je eigen land. Kies een ander land om invloed uit te oefenen.</p>' : ''}
       ${t.vast && !isSpeler ? `<p class="zacht" style="font-size:12px;margin:8px 0 0">Kernland en leider van ${esc(blokNaam(t.blok))}: niet over te halen, wel doelwit van druk.</p>` : ''}
     </section>`;
+    if (!isSpeler) h += rivaalInzichtBlok(s, t, { esc });
 
     if (!t.vast) {
       h += `<section class="blok"><h3>Hefbomen <button class="knop klein" data-actie="cmdvoor" data-id="${t.idx}" ${sim.isOntgrendeld(s, 'commandanten') ? '' : 'disabled'}>Delegeer aan commandant</button></h3>`;
@@ -1471,7 +1487,8 @@ function renderInvloed() {
         ${moraalBlok(t, false)}${lesRegel(t)}
         ${mediaActies(t, ['belang', 'nepnieuws'])}
       </section>
-      <section class="blok"><h3>Overname <span class="uitleg" title="Twee wegen zonder oorlog: een land dat je vertrouwt, jouw media volgt en niet meer wil vechten, sluit zich aan. Of: overweldigende militaire overmacht plus lage strijdbereidheid, en ze geven zich over.">ⓘ</span></h3>${overnameBlok(t)}</section>`;
+      <section class="blok"><h3>Overname <span class="uitleg" title="Twee wegen zonder oorlog: een land dat je vertrouwt, jouw media volgt en niet meer wil vechten, sluit zich aan. Of: overweldigende militaire overmacht plus lage strijdbereidheid, en ze geven zich over.">ⓘ</span></h3>${overnameBlok(t)}</section>
+      ${verdragenBlok(s, t, { esc, kostenTekst, bevestigId: ui.verdragBevestig })}`;
     }
 
     // Geheime netwerken
@@ -1549,7 +1566,7 @@ function renderBlokken() {
     const leider = s.landen[b.leider];
     return `<div class="blok-rij"><span class="kleur" style="background:${b.kleur}"></span><b>${esc(b.naam)}${b.id === s.spelerBlok ? ' (jij)' : ''}</b><span class="num">${pct(b.aandeel)}</span>
       <div class="aandeel"><div style="width:${pct(b.aandeel)};height:100%;background:${b.kleur}"></div></div>
-      <span class="sub">Leider ${esc(leider?.naam ?? '–')} · ${b.leden} landen · cohesie ${b.cohesie?.toFixed(0) ?? '–'} · spanning ${b.spanning.toFixed(0)}<br>${esc(leden.join(', '))}${rivaalDossier(b)}</span></div>`;
+      <span class="sub">Leider ${esc(leider?.naam ?? '–')} · ${b.leden} landen · cohesie ${b.cohesie?.toFixed(0) ?? '–'} · spanning ${b.spanning.toFixed(0)}<br>${esc(leden.join(', '))}${rivaalDossier(b)}${blokKoersRegel(s, b, { esc })}</span></div>`;
   }).join('')}
   <div class="blok-rij"><span class="kleur" style="background:${P.zwevend.kleur}"></span><b>Zwevend</b><span class="num">${s.landen.filter((l) => l.alignment === 'zwevend').length} landen</span>
     <span class="sub">${esc(s.landen.filter((l) => l.alignment === 'zwevend').map((l) => l.naam).join(', ') || '–')}</span></div></section>`);
@@ -1755,10 +1772,11 @@ function toonIntro() {
         <li><span class="il-ico" aria-hidden="true">🏛</span><span><b>Handel op de kaart:</b> klik hoofdsteden, gebouwen en chips bovenin voor invloed, media en leger.</span></li>
       </ul>
       <p class="zacht" style="font-size:12px">Spatie = pauze · 1–4 = tempo · scrollen = zoomen · H = thuis · W = wereld · Esc = annuleren.</p>`;
+  const scIntro = scenarioIntroHtml(s);
   openModal(`<h2>${esc(P.meta.naam)} · ${esc(blokNaam(c.blok))}</h2><div class="titel">Je leidt ${esc(c.naam)}</div>
-    <p>${esc(fase?.tekst ?? '')}</p>
+    ${scIntro || `<p>${esc(fase?.tekst ?? '')}</p>`}
     ${stappen}
-    <p style="font-size:13px"><b>Winnen:</b> ${win}. <b>Verliezen:</b> een rivaal wint, of je regering valt.</p>
+    ${scIntro ? '' : `<p style="font-size:13px"><b>Winnen:</b> ${win}. <b>Verliezen:</b> een rivaal wint, of je regering valt.</p>`}
     <div class="keuzes"><button class="knop primair" id="begin">${smal ? 'Speel (1×)' : 'Begin op 1×'}</button></div>`, (el) => {
     el.querySelector('#begin').onclick = () => { sluitModal(); zetTempo(1); };
   });
@@ -1767,7 +1785,7 @@ function toonIntro() {
 function toonEinde() {
   ui.eindGetoond = true;
   zetTempo(0);
-  toonEindoverzicht(ui.state, { openModal, sluitModal, naarStart, download, toast, krant });
+  toonEindoverzicht(ui.state, { openModal, sluitModal, naarStart, download, toast, krant, herstartScenario: () => startSpel(ui.state.pack, { ...ui.state.instellingen }) });
 }
 
 function toonMenu() {
@@ -1815,11 +1833,13 @@ function naarStart() {
   bewaren.stopHervat(); // C17a: de volgende opstart begint op het startscherm
   stopTutorial(false);
   if (leren.afhaak(ui.state, naarStart)) return; // C16d: eerst "Waarom stop je nu?"; een antwoord roept naarStart opnieuw aan
+  scenariobalk.verberg();
   ui.state = null;
   $('#spel').hidden = true;
   $('#start').hidden = false;
   toonVerderKnop();
   toonHuis(ui.gekozenPack?.pack);
+  vernieuwScenarios();
 }
 
 // ---------- tutorial en tips (B5, B21) ----------
@@ -2202,6 +2222,7 @@ function toast(tekst, soort = 'info', ping = null) {
 
 // Doelbalk, bijna klaar en sessie-overzicht (src/ui/doelen.js): leest alleen, geeft geen orders.
 const doelbalk = maakDoelen({ ui, zetTab, selecteer });
+const scenariobalk = maakScenarioBalk({ ui });
 const wijzer = maakWijzer({ ui, bouwlade, gebieden, evenwicht, doelbalk, startBouwModus, zetTab }); // C17b
 const hulpknop = maakHulpknop({ ui, wijzer, doelbalk, evenwicht, bouwlade, gebieden, krant, zetTab, selecteer, onderpaneel, toast: (...a) => toast(...a) }); // C18b
 doelbalk.zetHulpAdvies(() => hulpknop?.aanrader?.() ?? null);

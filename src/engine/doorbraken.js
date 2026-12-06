@@ -123,6 +123,9 @@ export function doorbraakTick(state, c) {
   if (c.idx === state.speler) {
     const d = state.pack.doorbraakIndex?.[b.id];
     log(state, `Doorbraak behaald: ${d?.naam ?? b.id}! ${d?.kort ?? ''}`.trim(), 'goed', true);
+  } else if (state.instellingen?.aiPlannen) {
+    const d = state.pack.doorbraakIndex?.[b.id];
+    log(state, `${c.naam} behaalt doorbraak: ${d?.naam ?? b.id}.`, 'slecht', true);
   }
   return true;
 }

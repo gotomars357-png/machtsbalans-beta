@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="css/hulpknop.css">
   <link rel="stylesheet" href="css/momentum.css">
   <link rel="stylesheet" href="css/doorbraken.css">
+  <link rel="stylesheet" href="css/scenarios.css">
+  <link rel="stylesheet" href="css/verdragen.css">
 </head>
 <body>
   <!-- Startscherm: wereld kiezen, validatie zien, instellingen -->
@@ -36,6 +38,7 @@
       </header>
       <!-- Dagelijkse uitdaging: gevuld door src/ui/uitdaging.js -->
       <div id="uitdaging" class="uitdaging-kaart" hidden></div>
+      <div id="scenarios" class="scenarios-sectie" hidden></div>
       <div id="huis" class="huis-kaart" hidden></div>
       <div class="start-grid">
         <div class="start-col">
@@ -114,6 +117,7 @@
         <button id="bouw-knop" type="button" aria-label="Bouwen"><span class="bk-hamer" aria-hidden="true">🔨</span><span class="bk-woord">Bouwen</span><span class="bk-tel"></span></button>
         <div id="bouwlade" class="bouwlade" hidden></div>
         <div id="tutorial" class="tutorial" hidden></div>
+        <div id="scenario-balk" class="scenario-balk" hidden></div>
         <div id="doelbalk" class="doelbalk" hidden></div>
         <div id="kaart-tip" class="tip" hidden></div>
         <div id="context" class="context" hidden></div>

@@ -12,6 +12,7 @@ import { regimeEffect } from './regimes.js';
 import { partij, partijNaam } from './leger.js';
 import { animatie } from './media.js';
 import { actieveVerbouw, niveauVan } from './verbouw.js';
+import { verdragSchendingDoorActie } from './verdragen.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -157,6 +158,7 @@ export function voerCyberUit(state, payerIdx, doelIdx, e, opties = {}) {
       state.provocaties.push({ door: blok, tegen: pt, dag: state.dag, trede: e.trede });
     }
     state.casusBelli[`${pt}|${pa}`] = state.dag + (e.casus_belli ?? 120);
+    verdragSchendingDoorActie(state, payerIdx, doelIdx, 'cyber', true);
   }
   state.afkoeling[`${blok}|${e.id}`] = state.dag + (e.afkoeling ?? 45);
   state.escalaties.push({ blok, doel: t.idx, trede: e.trede, dag: state.dag });

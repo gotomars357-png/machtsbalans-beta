@@ -6,6 +6,7 @@ import { maakReplay } from '../engine/sim.js';
 import { tekenGrafiek } from './chart.js';
 import { berekenScore } from './score.js';
 import { bewaarResultaat, deelTekst, kopieer, datumTekst, vernieuwUitdaging } from './uitdaging.js';
+import { bewaarScenarioResultaat, scenarioEindeHtml, vernieuwScenarios } from './scenarios.js';
 import { registreerPotje, embleemSvg, effectRegels, bepaalRivaal } from './huis.js';
 import { kroniekUit } from './krant.js';
 import { leesLeerlog, maakVerslag } from './leren.js'; // C16d: speelverslag mee in het testverslag
@@ -191,6 +192,8 @@ export function toonEindoverzicht(state, ctx) {
     top = bewaarResultaat(datum, { id: `${state.instellingen.seed}-${u.dag}-${state.orders.length}-${score.totaal}`, score: score.totaal, dag: u.dag, spelerWint: !!u.spelerWint, zonderOorlog: score.zonderOorlog, opgeslagen: new Date().toISOString() });
   }
   const mijnId = datum ? `${state.instellingen.seed}-${u.dag}-${state.orders.length}-${score.totaal}` : null;
+  const scRes = !replay && state.instellingen?.scenario ? bewaarScenarioResultaat(state) : null;
+  const scenarioHtml = scenarioEindeHtml(state, scRes);
   // De kroniek (C14): de grootste koppen uit de krant van dit potje plus de eindkop. Een geladen spel mist het begin
   // van het archief; dat vullen de hoogtepunten aan.
   const kroniek = kroniekUit(ctx.krant?.archief?.() ?? null, state, punten);
@@ -220,6 +223,7 @@ export function toonEindoverzicht(state, ctx) {
       <div class="einde-totaal"><span class="zacht">Score</span><b class="num">${score.totaal}</b>${score.spelerWint && score.zonderOorlog ? '<span class="goed">zonder oorlog</span>' : ''}</div>
       <div class="einde-opbouw">${score.regels.map((r) => `<span>${esc(r.label)}</span><span class="num">${r.waarde >= 0 ? '+' : '−'}${Math.abs(r.waarde)}</span>`).join('')}</div>
     </div>
+    ${scenarioHtml}
     ${huisHtml}
     ${voorpagina}
     ${datum ? `<div class="einde-uitdaging">
@@ -249,6 +253,7 @@ export function toonEindoverzicht(state, ctx) {
       <div class="st-knoppen"><button class="knop" id="st-opslaan">Opslaan</button><button class="knop" id="st-download">Testverslag downloaden</button></div>
     </details>`}
     <div class="keuzes">
+      ${!replay && state.instellingen?.scenario && ctx.herstartScenario ? '<button class="knop" id="e-opnieuw">Opnieuw spelen</button>' : ''}
       <button class="knop" id="e-replay">Replay downloaden</button>
       <button class="knop" id="e-kijk">Kaart bekijken</button>
       <button class="knop primair" id="e-start">Naar start</button>
@@ -266,7 +271,8 @@ export function toonEindoverzicht(state, ctx) {
     let bewaard = false;
     q('#e-replay').onclick = () => ctx.download(state.replayDoel ?? maakReplay(state), `machtsbalans-${state.pack.meta.id}-dag${state.dag}.json`);
     q('#e-kijk').onclick = ctx.sluitModal;
-    q('#e-start').onclick = () => { ctx.naarStart(); vernieuwUitdaging(); };
+    q('#e-start').onclick = () => { ctx.naarStart(); vernieuwUitdaging(); vernieuwScenarios(); };
+    if (q('#e-opnieuw')) q('#e-opnieuw').onclick = () => { ctx.sluitModal(); ctx.herstartScenario(); };
     if (datum) {
       q('#e-deel').onclick = async () => {
         const tekst = deelTekst(datum, { spelerWint: u.spelerWint, dag: u.dag, score: score.totaal, zonderOorlog: score.zonderOorlog });
