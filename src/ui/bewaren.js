@@ -229,34 +229,59 @@ export function maakBewaren(ctx) {
     ui.dirty = true;
   }
 
+  // Geeft het pack-id van een actief hervat-potje terug zodat init() dat pack met voorrang kan inladen.
+  function hervatPackId() {
+    const meta = lees(HERVAT_SLEUTEL);
+    const o = lees(AUTO_SLEUTEL);
+    if (!meta || meta.actief !== true || !o || o.formaat !== 'machtsbalans-opslag') return null;
+    if (!o.pack?.id || meta.pack !== o.pack.id) return null;
+    if ((meta.seed ?? null) !== (o.instellingen?.seed ?? null) || meta.dag !== o.einddag) return null;
+    return meta.pack;
+  }
+
   // Geeft true als er een potje klaarstond en het laden begonnen is (init stopt dan niet met het startscherm).
   function hervatBijOpstart({ direct = false } = {}) {
     if (vroegeMelding != null) { stopWacht(vroegeMelding); vroegeMelding = null; }
     const meta = lees(HERVAT_SLEUTEL);
     const o = lees(AUTO_SLEUTEL);
     if (!kanHervatten(o, meta, ui.packs)) { verbergLaadmelding(); return false; }
-    toonLaadmelding(o.einddag);
-    const laad = () => {
-      let gelukt = false;
-      try {
-        gelukt = ctx.laadSpel(o, { stil: true, meta }) !== false && !!ui.state;
-        if (gelukt) {
-          zetTerug(meta);
-          laatst = { dag: ui.state.dag, ms: klok(), orderMs: -Infinity };
-          toonKaartje(meta.tempo);
-          stuur('hervat', { dag: ui.state.dag, bron: 'opstart' });
-        }
-      } catch (e) {
-        console.warn('hervatten', e);
-        gelukt = false;
+    if (!direct) toonLaadmelding(o.einddag);
+    const rondAf = (gelukt, voorWarmGeroepen) => {
+      if (gelukt && ui.state) {
+        if (!voorWarmGeroepen) zetTerug(meta);
+        laatst = { dag: ui.state.dag, ms: klok(), orderMs: -Infinity };
+        toonKaartje(meta.tempo);
+        stuur('hervat', { dag: ui.state.dag, bron: 'opstart' });
       }
       verbergLaadmelding();
-      if (!gelukt) {
+      if (!gelukt || !ui.state) {
         zetActief(false);
         ctx.toast?.('Je vorige potje kon niet worden geladen. Kies Autosave of begin opnieuw.', 'slecht');
       }
     };
-    // Eerst de melding laten tekenen, dan pas laden (laden blokkeert de pagina even).
+    const laad = () => {
+      let voorWarmGeroepen = false;
+      try {
+        const res = ctx.laadSpel(o, {
+          stil: true,
+          meta,
+          direct,
+          voorWarm: () => { voorWarmGeroepen = true; zetTerug(meta); },
+        });
+        if (res && typeof res.then === 'function') {
+          res.then(
+            (ok) => rondAf(ok !== false && !!ui.state, voorWarmGeroepen),
+            (e) => { console.warn('hervatten', e); rondAf(false, voorWarmGeroepen); },
+          );
+          return;
+        }
+        rondAf(res !== false && !!ui.state, voorWarmGeroepen);
+      } catch (e) {
+        console.warn('hervatten', e);
+        rondAf(false, voorWarmGeroepen);
+      }
+    };
+    // Direct (bewaartest) laadt synchroon; in de browser mag het volgende beeld de laadmelding eerst tekenen.
     if (direct) laad();
     else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => wacht(laad, 0));
     else wacht(laad, 0);
@@ -264,7 +289,7 @@ export function maakBewaren(ctx) {
   }
 
   return {
-    bewaar, stopHervat, hervatBijOpstart, verberg, terug,
+    bewaar, stopHervat, hervatBijOpstart, hervatPackId, verbergLaadmelding, verberg, terug,
     kaartjeOpen: () => !!kaartje,
     laatst: () => ({ ...laatst }),
   };

@@ -194,6 +194,13 @@ export function toonEindoverzicht(state, ctx) {
   }
   const mijnId = datum ? `${state.instellingen.seed}-${u.dag}-${state.orders.length}-${score.totaal}` : null;
   const scRes = !replay && state.instellingen?.scenario ? bewaarScenarioResultaat(state) : null;
+  if (!replay && u.spelerWint && (u.medaille || scRes?.medaille)) {
+    try {
+      if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('mijlpaal', { detail: { soort: 'medaille', klank: 'medaille', medaille: u.medaille ?? scRes?.medaille, nieuwRecord: !!scRes?.nieuwRecord } }));
+      }
+    } catch { /* geen browser */ }
+  }
   const scenarioHtml = scenarioEindeHtml(state, scRes);
   // De kroniek (C14): de grootste koppen uit de krant van dit potje plus de eindkop. Een geladen spel mist het begin
   // van het archief; dat vullen de hoogtepunten aan.

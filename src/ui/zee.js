@@ -19,6 +19,7 @@ import { seizoen, weer, wind } from './seizoen.js';
 import { maakBasis, TerreinLaag, ijsVan } from './terrein.js';
 import { KustLaag } from './kust.js';
 import { budget, begin, verbruik, echtNu } from './bakbudget.js';
+import { voorbakInstelling, zichtBrokScore, voorbakBrokScore, voorbakBereik } from './kaartstream.js';
 
 // ---------- gedeelde hulpjes (eigen kopie) ----------
 
@@ -781,7 +782,7 @@ export class ZeeLaag {
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    if (this.sig) this.tekenOnder(c, a * 0.95); // C15a: nog nooit gekozen (kust nog niet klaar): dit beeld niet
+    if (this.sig) this.tekenOnder(c, a * 0.95, view); // C15a: nog nooit gekozen (kust nog niet klaar): dit beeld niet
     if (z > DREMPEL.witwater - 0.5) this.tekenKlippen(c, a * smooth(DREMPEL.witwater - 0.5, DREMPEL.witwater + 0.3, z));
     if (z > DREMPEL.school - 0.5) this.tekenScholen(c, a * smooth(DREMPEL.school - 0.5, DREMPEL.school + 0.4, z));
     if (z > DREMPEL.kwal - 0.5 && sz.zomer + 0.4 * sz.lente > 0.25) this.tekenKwallen(c, a * smooth(DREMPEL.kwal - 0.5, DREMPEL.kwal + 0.4, z));
@@ -802,7 +803,7 @@ export class ZeeLaag {
 
   // ---------- onder water: gebakken brokken ----------
 
-  tekenOnder(c, a) {
+  tekenOnder(c, a, view = null) {
     const A = this.wereld, sc = this.sc, ox = this.ox, oy = this.oy;
     const k0 = Math.max(0, Math.floor(this.wx0 / CH)), k1 = Math.min(A.kolC - 1, Math.floor(this.wx1 / CH));
     const r0 = Math.max(0, Math.floor(this.wy0 / CH)), r1 = Math.min(A.rijC - 1, Math.floor(this.wy1 / CH));
@@ -812,6 +813,27 @@ export class ZeeLaag {
     nZicht = Math.min(nZicht, PLAFOND.brokken);
     let R = brokRes(sc * this.dpr);
     while (R > 2 && nZicht * CH * CH * R * R * 4 > MAX_BYTES * 0.8) R /= 2;
+    // C23: ontbrekende zichtbare brokken eerst bakken op midden + bewegingsrichting (inkomende rand eerst)
+    const mx = (this.wx0 + this.wx1) / 2, my = (this.wy0 + this.wy1) / 2;
+    const hw = (this.wx1 - this.wx0) / 2, hh = (this.wy1 - this.wy0) / 2;
+    const stream = view?.stream ?? null;
+    const mist = this._mist ?? (this._mist = []);
+    mist.length = 0;
+    for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) {
+      const bi = r * A.kolC + k;
+      if (!A.brok[bi]) continue;
+      const sleutel = (this.versie * 256 + bi) * 32 + R;
+      if (!this.cache.has(sleutel)) mist.push(bi, zichtBrokScore(k, r, mx, my, hw, hh, stream, CH));
+    }
+    if (mist.length > 2) {
+      for (let q = 2; q < mist.length; q += 2) {
+        const bi = mist[q], scQ = mist[q + 1];
+        let p = q - 2;
+        while (p >= 0 && mist[p + 1] > scQ) { mist[p + 2] = mist[p]; mist[p + 3] = mist[p + 1]; p -= 2; }
+        mist[p + 2] = bi; mist[p + 3] = scQ;
+      }
+    }
+    for (let q = 0; q < mist.length && this.bakTeller < PLAFOND.bakken; q += 2) this.brok(mist[q], R);
     c.globalAlpha = a;
     let n = 0;
     for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) {
@@ -823,6 +845,26 @@ export class ZeeLaag {
       n++;
     }
     this.n.brokken = n;
+    // C23: tijdens actief pannen (en buiten Lichte stand trap >= 2) met vrije bakruimte 1 voorwaarts zeebrok voorbakken
+    const inst = voorbakInstelling(view?.kwTrap || 0);
+    if (inst.aan && stream?.panActief && !view?.doel?.plan && mist.length === 0 && this.bakTeller < PLAFOND.bakken) {
+      const kader = [k0, k1, r0, r1];
+      const bereik = voorbakBereik(kader, A.kolC, A.rijC, stream, inst);
+      if (bereik) {
+        const [a0, a1, b0, b1] = bereik;
+        let bestBi = -1, bestSc = Infinity;
+        for (let r = b0; r <= b1; r++) for (let k = a0; k <= a1; k++) {
+          if (k >= k0 && k <= k1 && r >= r0 && r <= r1) continue;
+          const bi = r * A.kolC + k;
+          if (!A.brok[bi]) continue;
+          const sleutel = (this.versie * 256 + bi) * 32 + R;
+          if (this.cache.has(sleutel)) continue;
+          const s = voorbakBrokScore(k, r, kader, mx, my, stream, inst, CH);
+          if (s < bestSc) { bestSc = s; bestBi = bi; }
+        }
+        if (bestBi >= 0) this.brok(bestBi, R);
+      }
+    }
   }
 
   brok(bi, R) {

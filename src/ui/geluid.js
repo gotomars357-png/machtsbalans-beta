@@ -205,7 +205,7 @@ const V = (t, duur, vorm, f0, f1, gain, filter, attack) => {
 const F = (type, f, q = 0.7) => ({ type, f, q });
 export const KLANKEN = ['tik', 'weiger', 'slecht', 'goed', 'fase', 'oplevering', 'bouwstart', 'ping_oorlog', 'ping_vrede',
   'ping_verovering', 'ping_verlies', 'ping_brandhaard', 'ping_kolonie', 'inslag', 'tsjilp', 'krekel',
-  'mijlpaal', 'akkoord', 'opgelost'];
+  'mijlpaal', 'akkoord', 'opgelost', 'verdrag_gesloten', 'verdrag_breuk', 'medaille'];
 const OPLEVER_TONEN = [523.25, 659.25, 783.99, 1046.5];
 const TRANSPOSITIE = [1, 9 / 8, 4 / 3];
 
@@ -303,6 +303,26 @@ export function klankPlan(id, variant, rnd = 0.5, categorie = '') {
     case 'opgelost': {
       const T = [392, 523.25, 659.25];
       plan = T.map((f, i) => V(i * 0.06, 0.36 - i * 0.04, 'sine', f, f, 0.12, null, 0.01));
+      break;
+    }
+    case 'verdrag_gesloten':
+      plan = [
+        V(0, 0.72, 'sine', 293.66, 293.66, 0.11, null, 0.015),
+        V(0.06, 0.68, 'triangle', 440, 440, 0.11, null, 0.012),
+        V(0.13, 0.72, 'triangle', 587.33, 587.33, 0.10, null, 0.012),
+      ];
+      break;
+    case 'verdrag_breuk':
+      plan = [
+        V(0, 0.34, 'triangle', 329.63, 311.13, 0.13, F('lowpass', 1400), 0.015),
+        V(0.16, 0.52, 'triangle', 233.08, 220, 0.13, F('lowpass', 1200), 0.015),
+        V(0.16, 0.56, 'sine', 116.54, 110, 0.16, null, 0.02),
+      ];
+      break;
+    case 'medaille': {
+      const T = [523.25, 659.25, 783.99, 1046.5];
+      plan = T.map((f, i) => V(i * 0.08, 0.85 - i * 0.08, 'triangle', f, f, 0.11, null, 0.01));
+      plan.push(V(0.24, 0.82, 'sine', 261.63, 261.63, 0.10, null, 0.02));
       break;
     }
     default:

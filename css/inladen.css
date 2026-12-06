@@ -1,0 +1,116 @@
+/* ---------- C23: vloeiende laadovergang en pack-laadstatus (src/ui/inladen.js) ---------- */
+
+.inlaad-sluier {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, #13202f 0%, var(--bg, #0a0f15) 70%);
+  color: var(--tekst, #e6edf3);
+  padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom);
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+
+.inlaad-sluier.inlaad-uit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inlaad-kaart {
+  width: min(320px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.inlaad-merk {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--accent, #f0b429);
+  opacity: 0.9;
+}
+
+.inlaad-titel {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--tekst, #e6edf3);
+}
+
+.inlaad-balk {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.inlaad-vulling {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d89b1c, var(--accent, #f0b429), #ffd56a);
+  transform-origin: left center;
+  transform: scaleX(0.08);
+  transition: transform 90ms linear;
+}
+
+.inlaad-sub {
+  min-height: 18px;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  color: var(--zacht, #8b98a5);
+}
+
+/* Startscherm: rustige laadstatus en kaartskelet zolang de werelden parallel binnenkomen */
+.inlaad-pack-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--zacht, #8b98a5);
+  padding: 2px 0 6px;
+}
+
+.inlaad-stip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent, #f0b429);
+  animation: inlaad-puls 1.1s ease-in-out infinite;
+}
+
+.inlaad-skelet {
+  height: 76px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 20%, rgba(255, 255, 255, 0.07) 50%, rgba(255, 255, 255, 0.03) 80%);
+  background-size: 200% 100%;
+  animation: inlaad-glans 1.4s ease-in-out infinite;
+}
+
+@keyframes inlaad-puls {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes inlaad-glans {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inlaad-sluier,
+  .inlaad-vulling {
+    transition: none;
+  }
+  .inlaad-stip,
+  .inlaad-skelet {
+    animation: none;
+  }
+}

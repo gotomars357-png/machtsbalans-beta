@@ -75,6 +75,18 @@ export function momentumFoto(s, lijst = null) {
   const ts = lijst ?? toestand(s);
   const tekorten = [];
   for (let i = 0; i < ts.length; i++) if (ts[i].niveau === 'rood' || ts[i].niveau === 'oranje') tekorten.push(ts[i].r);
+  const verdragenActief = [];
+  const verdragenOpen = [];
+  const verdragenGebroken = [];
+  const vLijst = s.verdragen || [];
+  for (let i = 0; i < vLijst.length; i++) {
+    const v = vLijst[i];
+    if (!v || (v.a !== s.speler && v.b !== s.speler)) continue;
+    const partner = v.a === s.speler ? v.b : v.a;
+    if (v.status === 'actief') verdragenActief.push({ id: v.id, soort: v.soort, partner });
+    else if (v.status === 'open' && v.b === s.speler) verdragenOpen.push({ id: v.id, soort: v.soort, partner });
+    else if (v.status === 'gebroken') verdragenGebroken.push({ id: v.id, soort: v.soort, partner, breker: v.breker ?? null });
+  }
   return {
     dag: s.dag,
     faseIdx: s.faseIdx ?? 0,
@@ -86,6 +98,9 @@ export function momentumFoto(s, lijst = null) {
     haarden,
     oorlogen,
     tekorten,
+    verdragenActief,
+    verdragenOpen,
+    verdragenGebroken,
     winroute: besteWinroute(s),
     logLaatste: s.log?.[s.log.length - 1] ?? null,
     uitkomst: !!s.uitkomst,
@@ -121,6 +136,16 @@ export function volgendVooruitzicht(s) {
   if (volgende && typeof volgende.vanaf_dag === 'number') {
     const d = volgende.vanaf_dag - s.dag;
     if (d > 0 && d <= FASE_VOORUIT_DAGEN) return `★ Fase ${volgende.naam} over ${d} ${d === 1 ? 'dag' : 'dagen'}`;
+  }
+  const vLijst = s.verdragen || [];
+  for (let i = 0; i < vLijst.length; i++) {
+    const v = vLijst[i];
+    if (v?.status === 'open' && v.b === s.speler) {
+      const partner = s.landen[v.a]?.naam ?? 'Buurland';
+      const def = P.verdragIndex?.[v.soort];
+      const d = Math.max(0, (v.tot ?? s.dag) - s.dag);
+      return `✉ ${partner}: ${def?.naam ?? v.soort} (${d} d)`;
+    }
   }
   const w = besteWinroute(s);
   if (w && w.v >= 0.35 && w.v < 1) return `🎯 ${w.naam}: ${w.kort}`;
@@ -193,6 +218,51 @@ export function detecteerMijlpalen(geheugen, s, lijst = null) {
   // 3. Vrede gesloten
   if (nu.oorlogen < vorige.oorlogen) {
     voegToe({ sleutel: `vrede:${s.dag}`, soort: 'diplomatie', prio: 4, icoon: '🕊', titel: 'Vrede gesloten', klank: 'akkoord' });
+  }
+
+  // 3b. Verdragen: gesloten (eerste verdrag of verdedigingspact), nieuw inkomend voorstel, of partnerbreuk (C23)
+  const hadActief = (id) => (vorige.verdragenActief || []).some((x) => x.id === id);
+  const hadOpen = (id) => (vorige.verdragenOpen || []).some((x) => x.id === id);
+  const hadBreuk = (id) => (vorige.verdragenGebroken || []).some((x) => x.id === id);
+  for (let i = 0; i < (nu.verdragenGebroken?.length ?? 0); i++) {
+    const v = nu.verdragenGebroken[i];
+    if (hadBreuk(v.id) || v.breker === s.speler) continue;
+    const sl = `verdrag-breuk:${v.id}`;
+    if (!geheugen.gemeld.has(sl)) {
+      geheugen.gemeld.add(sl);
+      const def = P.verdragIndex?.[v.soort];
+      const partnerNaam = s.landen[v.partner]?.naam ?? 'Partner';
+      voegToe({ sleutel: sl, soort: 'breuk', prio: 5, icoon: '💔', titel: `${partnerNaam} breekt ${def?.naam ?? v.soort}`, klank: 'verdrag_breuk', naar: { land: v.partner } });
+    }
+  }
+  for (let i = 0; i < (nu.verdragenActief?.length ?? 0); i++) {
+    const v = nu.verdragenActief[i];
+    if (hadActief(v.id)) continue;
+    const def = P.verdragIndex?.[v.soort];
+    const partnerNaam = s.landen[v.partner]?.naam ?? 'Buurland';
+    const isPact = String(v.soort ?? '').includes('verdedig') || String(v.soort ?? '').includes('bond');
+    if (isPact) {
+      const sl = `verdedigingspact:${v.id}`;
+      if (!geheugen.gemeld.has(sl)) {
+        geheugen.gemeld.add(sl);
+        geheugen.gemeld.add('eerste-verdrag');
+        voegToe({ sleutel: sl, soort: 'diplomatie', prio: 5, icoon: def?.icoon || '🛡', titel: `${def?.naam ?? 'Verdedigingspact'} met ${partnerNaam}`, klank: 'verdrag_gesloten', naar: { land: v.partner } });
+      }
+    } else if (!geheugen.gemeld.has('eerste-verdrag')) {
+      geheugen.gemeld.add('eerste-verdrag');
+      voegToe({ sleutel: 'eerste-verdrag', soort: 'diplomatie', prio: 4, icoon: def?.icoon || '📜', titel: `Eerste verdrag: ${def?.naam ?? v.soort} met ${partnerNaam}`, klank: 'verdrag_gesloten', naar: { land: v.partner } });
+    }
+  }
+  for (let i = 0; i < (nu.verdragenOpen?.length ?? 0); i++) {
+    const v = nu.verdragenOpen[i];
+    if (hadOpen(v.id)) continue;
+    const sl = `verdrag-voorstel:${v.id}`;
+    if (!geheugen.gemeld.has(sl)) {
+      geheugen.gemeld.add(sl);
+      const def = P.verdragIndex?.[v.soort];
+      const partnerNaam = s.landen[v.partner]?.naam ?? 'Buurland';
+      voegToe({ sleutel: sl, soort: 'diplomatie', prio: 3, icoon: '✉', titel: `${partnerNaam} stelt ${def?.naam ?? v.soort} voor`, klank: 'akkoord', naar: { land: v.partner } });
+    }
   }
 
   // 4. Eerste kolonie gesticht

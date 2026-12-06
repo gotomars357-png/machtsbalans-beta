@@ -39,6 +39,7 @@
 
 import { seizoen, wind } from './seizoen.js';
 import { budget, begin as beginBeeld, verbruik, echtNu, MIN_STAP } from './bakbudget.js';
+import { voorbakInstelling, zichtBrokScore, voorbakBrokScore, voorbakBereik, bewaarScore, kiesSlachtoffer, magVoorbakVerdringen, lodTerugvalVolgorde, ringAfstand } from './kaartstream.js';
 
 const OPKOMST_MS = 180; // een vers gebakken brok die een terugval vervangt, komt in zoveel ms op (C14d)
 const GROOT_STAP = 4; // een stap die zoveel ms kost, gaat niet door als er dit beeld al gebakken is
@@ -47,6 +48,8 @@ const geenBeweging = () => {
   if (stilBeeld == null) { try { stilBeeld = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { stilBeeld = false; } }
   return stilBeeld;
 };
+// C23: vloeiend inblenden alleen bij echte lopende beelden, niet bij prefers-reduced-motion, nu <= 0 of kijk.mjs-foto's
+const magInblenden = (nu) => nu > 0 && !geenBeweging() && typeof globalThis.__kijkEcht !== 'function';
 
 const W = 1000, H = 620;
 const CH = 64; // brok in wereldeenheden (4x4 vakjes)
@@ -61,6 +64,8 @@ const LODS = [3, 6, 12]; // pixels per wereldeenheid in een gebakken brok
 const MAX_CANVASSEN = 40;
 const MAX_BYTES = 64 * 1024 * 1024; // harde grens
 const DOEL_BYTES = 38 * 1024 * 1024; // hierheen ruimt de LRU op, zodat er naast pool, werkbrok en atlas ruimte overblijft
+const MAX_TOTAAL_DOEL = 47 * 1024 * 1024; // C23: harde totaalgrens incl. pool, atlas, werk en grof (ruim onder 50 MB)
+const MAX_GROF = 64; // C23: hooguit 64 terugvalbrokken (~1,2 MB) in geheugen
 const POOL_BYTES = 5 * 1024 * 1024; // herbruikbare canvassen
 const BAK_BUDGET = 1.5; // werk per frame aan bakken, in geschatte milliseconden; één stap gaat altijd door
 const MAX_PRIMITIEVEN = 1500; // scherpe kenmerken per frame
@@ -3081,6 +3086,7 @@ export class TerreinLaag {
     this._micro = null; this._fijn = null; // kleine en fijne dingen per vakje hoorden bij de vorige wereld
     this.grof = new Map(); this.grofBytes = 0;
     this.klaar = new Uint8Array(this.kolC * this.rijC); this.klaarFrame = -1;
+    this._rustSig = '';
   }
 
   dekking(zoom) { return smooth(2.2, 3.2, zoom); }
@@ -3407,12 +3413,30 @@ export class TerreinLaag {
     return br;
   }
 
-  // LRU: het langst niet getekende brok eerst weg, maar nooit iets dat deze frame getekend is. Ruimt op tot onder
-  // het doel, zodat pool, werkbrok en atlassen er samen ruim onder de harde grens bij passen.
+  // Geheugen naast de gebakken brokken (pool, boomatlassen, werkbrok, grof) voor strak totaalplafond.
+  overheadBytes() {
+    let pool = 0, atlas = 0;
+    for (const c of this.pool) pool += c.width * c.height * 4;
+    const gezien = [];
+    for (const p of this.paletten.values()) if (p.atlas && !gezien.includes(p.atlas)) gezien.push(p.atlas);
+    if (this.atlasKlaar && !gezien.includes(this.atlasKlaar)) gezien.push(this.atlasKlaar);
+    for (const a of gezien) atlas += a.cv.width * a.cv.height * 4;
+    const werk = this.taak ? (CH * this.taak.R) ** 2 * 4 : 0;
+    return pool + atlas + werk + this.grofBytes;
+  }
+
+  // Slimme LRU (C23): ruimt ver weg / achter de camera / andere-LOD brokken eerst op, maar nooit iets dat
+  // deze frame getekend is. Houdt brokken én het totale geheugen ruim onder het iPhone-plafond.
   ruimOp() {
-    while (this.cache.size > MAX_CANVASSEN || this.bytes > DOEL_BYTES) {
+    const ctx = this._stContext, kader = this._kader;
+    while (this.cache.size > MAX_CANVASSEN || this.bytes > DOEL_BYTES || this.bytes + this.overheadBytes() > MAX_TOTAAL_DOEL) {
       let sleutel = null, br = null;
-      for (const [k, b] of this.cache) if (b.gebruikt !== this.frame && (!br || b.gebruikt < br.gebruikt)) { sleutel = k; br = b; }
+      if (ctx && kader) {
+        const sl = kiesSlachtoffer(this.cache, this.frame, kader, ctx.mx, ctx.my, ctx.stream, ctx.R, CH);
+        if (sl) { sleutel = sl.sleutel; br = sl.brok; }
+      } else {
+        for (const [k, b] of this.cache) if (b.gebruikt !== this.frame && (!br || b.gebruikt < br.gebruikt)) { sleutel = k; br = b; }
+      }
       if (!br) break;
       this.cache.delete(sleutel);
       this.bytes -= br.bytes;
@@ -3493,7 +3517,7 @@ export class TerreinLaag {
   grofVan(view, ck, cr, mag) {
     const ci = cr * this.kolC + ck, stap = seizoensStap(view.state.dag);
     let e = this.grof.get(ci);
-    if (e && e.stap === stap) return e.cv;
+    if (e && e.stap === stap) { this.grof.delete(ci); this.grof.set(ci, e); return e.cv; }
     if (!mag) return e ? e.cv : null; // het vorige seizoen is beter dan niets
     // C15a: in stappen; nog niet klaar, dan wat er was. Heeft het brok nog helemaal niets (geen terugval van een vorig
     // seizoen), dan maakt hij de grond af binnen de tijdgrens van mag (zoals voorheen): anders valt er een gat in de kaart.
@@ -3532,7 +3556,20 @@ export class TerreinLaag {
     }
     const cv = e?.cv ?? fabriek(N, N);
     cv.getContext('2d').putImageData(maakBeeld(sl, N, N), 0, 0);
-    if (!e) { e = { stap, cv }; this.grof.set(ci, e); this.grofBytes += N * N * 4; }
+    if (!e) {
+      e = { stap, cv };
+      this.grof.set(ci, e);
+      this.grofBytes += N * N * 4;
+      while (this.grof.size > MAX_GROF) {
+        const oud = this.grof.keys().next().value;
+        if (oud === ci) break;
+        this.grof.delete(oud);
+        this.grofBytes = Math.max(0, this.grofBytes - N * N * 4);
+      }
+    } else {
+      this.grof.delete(ci);
+      this.grof.set(ci, e);
+    }
     e.stap = stap;
     return cv;
   }
@@ -3572,12 +3609,17 @@ export class TerreinLaag {
     const glob = this.globaleSig(s);
     const stap = seizoensStap(s.dag);
     const mx = (wx0 + wx1) / 2, my = (wy0 + wy1) / 2;
-    let beste = null, bd = Infinity;
+    const hw = (wx1 - wx0) / 2, hh = (wy1 - wy0) / 2;
+    const stream = view.stream ?? null;
+    const inst = voorbakInstelling(view.kwTrap || 0);
+    const lodVolg = lodTerugvalVolgorde(R);
+    let beste = null, bd = Infinity, zichtNodig = 0;
     const getekend = this._getekend ?? (this._getekend = []);
     getekend.length = 0;
     const ontbreekt = this._ontbreekt ?? (this._ontbreekt = []);
     ontbreekt.length = 0;
     this._kader = [k0, k1, r0, r1];
+    this._stContext = { mx, my, stream, R };
     this.werk = 0;
     const tk = this.taak;
     let taakGeldig = false;
@@ -3590,14 +3632,15 @@ export class TerreinLaag {
         let br = this.cache.get(`${R}:${ck}:${cr}`);
         if (tk && tk.ck === ck && tk.cr === cr && tk.sig === sig) taakGeldig = true;
         if (!br || br.sig !== sig) {
-          const d = (ck * CH + CH / 2 - mx) ** 2 + (cr * CH + CH / 2 - my) ** 2;
+          zichtNodig++;
+          const d = zichtBrokScore(ck, cr, mx, my, hw, hh, stream, CH);
           if (d < bd) { bd = d; beste = { ck, cr, R, sig, polSig, z: this._z }; }
         }
-        // ontbreekt hij nog, dan dezelfde brok op een andere resolutie; anders schijnt de kaart eronder door
-        if (!br) for (const l of LODS) { br = this.cache.get(`${l}:${ck}:${cr}`); if (br) break; }
+        // ontbreekt hij nog, dan de dichtstbijzijnde/scherpste andere resolutie; anders schijnt de kaart eronder door
+        if (!br) for (const l of lodVolg) { br = this.cache.get(`${l}:${ck}:${cr}`); if (br) break; }
         if (br) { br.gebruikt = this.frame; getekend.push(br); } else ontbreekt.push(ck, cr);
         if (!br && vlucht) {
-          const d = (ck * CH + CH / 2 - mx) ** 2 + (cr * CH + CH / 2 - my) ** 2;
+          const d = zichtBrokScore(ck, cr, mx, my, hw, hh, stream, CH);
           if (d < nd) { nd = d; nieuwBeste = { ck, cr, R: 3, sig, polSig, z: this._z }; }
         }
         // 2 actueel gebakken; 1 echte grond van een vorig seizoen, oude wegen of een andere resolutie (daarop mogen
@@ -3621,27 +3664,89 @@ export class TerreinLaag {
     } else if (tk && !taakGeldig) {
       const buiten = tk.ck < k0 || tk.ck > k1 || tk.cr < r0 || tk.cr > r1;
       if (!buiten || beste) this.breekAf();
-      else {
+      else if (!inst.aan || (stream?.panActief && voorbakBrokScore(tk.ck, tk.cr, this._kader, mx, my, stream, inst, CH) === Infinity)) {
+        // C23: keert de speler om of staat Lichte stand aan, stop direct met het achterblijvende voorbakbrok
+        this.breekAf();
+      } else {
         this.brokSig(s, tk.ck, tk.cr);
         if (tk.sig !== `${glob}${this._e}|${this._z}|${stap}`) this.breekAf();
       }
     }
+    // C23: O(1) snelpad wanneer camera stilstaat en de 1-ring voor dit kader/seizoen/dag al volledig af is (0 extra werk in rust)
+    const rustSleutel = !vlucht && !stream?.panActief && zichtNodig === 0 && !this.taak
+      ? `${k0},${k1},${r0},${r1},${R},${glob},${stap},${s.dag},${view.wegennet?.versie ?? 0},${view.kwTrap || 0}`
+      : '';
+    const rustOverslaan = rustSleutel !== '' && rustSleutel === this._rustSig;
+    let voorbakGestart = false;
     if (!this.taak) {
       if (beste) {
-        if (!this.basis.grond[beste.cr * this.kolC + beste.ck]) this.grondStap(beste.ck, beste.cr); // C15a: in stappen
-        else this.begin(view, beste);
-      } else if (!vlucht) this.voorbak(view, k0, k1, r0, r1, R, glob, mx, my);
+        this._rustSig = '';
+        const ci = beste.cr * this.kolC + beste.ck;
+        if (!this.basis.grond[ci]) this.grondStap(beste.ck, beste.cr); // C15a: in stappen
+        if (this.basis.grond[ci]) this.begin(view, beste);
+      } else if (!vlucht && !rustOverslaan) {
+        voorbakGestart = this.voorbak(view, k0, k1, r0, r1, R, glob, mx, my, stap, stream, inst);
+      }
     }
+    let afgerond = false;
     if (this.taak && this.werk < this.limiet) {
       const br = this.werkAan(view);
       if (br) {
+        afgerond = true;
         getekend.push(br);
         if (br.sig && br.ck >= k0 && br.ck <= k1 && br.cr >= r0 && br.cr <= r1) {
           this.klaar[br.cr * this.kolC + br.ck] = br.R === R ? 2 : Math.max(1, this.klaar[br.cr * this.kolC + br.ck]);
-          for (let q = 0; q < ontbreekt.length; q += 2) if (ontbreekt[q] === br.ck && ontbreekt[q + 1] === br.cr) { ontbreekt.splice(q, 2); br.opT = nu; break; }
+          for (let q = 0; q < ontbreekt.length; q += 2) if (ontbreekt[q] === br.ck && ontbreekt[q + 1] === br.cr) { ontbreekt.splice(q, 2); if (magInblenden(nu)) br.opT = nu; break; }
         }
       }
     }
+    // C23: zodra het zichtbare beeld klaar is en er vrije ms over zijn, warm alvast gronddata/terugval van een
+    // voorwaarts brok voor (nooit een tweede volledig brok in hetzelfde beeld afronden).
+    const zichtKlaar = zichtNodig === 0 || (zichtNodig === 1 && afgerond);
+    let grofGewarmd = false;
+    if (!rustOverslaan && !this.taak && !vlucht && inst.aan && zichtKlaar && (afgerond || voorbakGestart || stream?.panActief) && this.werk < this.limiet * 0.7) {
+      const volgende = this.voorbakKandidaat(view, k0, k1, r0, r1, R, glob, mx, my, stap, stream, inst);
+      if (volgende && this.kanRuimteMaken(volgende, R, mx, my, stream, inst, false)) {
+        const ci = volgende.cr * this.kolC + volgende.ck;
+        if (!this.basis.grond[ci]) {
+          this.grondStap(volgende.ck, volgende.cr, Math.max(0, this.limiet - this.werk));
+          grofGewarmd = true;
+        } else if (this.grof.get(ci)?.stap !== stap) {
+          const gt0 = echtNu();
+          this.grofVan(view, volgende.ck, volgende.cr, true);
+          this.werk += Math.max(MIN_STAP, echtNu() - gt0);
+          grofGewarmd = true;
+        }
+      }
+    }
+    // C23: tijdens een lopende voorbak-taak ook een nog onvoorbereid inkomend buurbrok alvast een lichte grof-terugval
+    // (~18 KB) geven als er nog budget over is, zodat snel slepen langs een hele kolom geen leeg gat laat vallen.
+    if (!rustOverslaan && !vlucht && inst.aan && zichtKlaar && this.werk < this.limiet * 0.85) {
+      const bereik = voorbakBereik(this._kader, this.kolC, this.rijC, stream, inst);
+      if (bereik) {
+        const [a0, a1, b0, b1] = bereik;
+        let gCk = -1, gCr = -1, gSc = Infinity;
+        for (let cr = b0; cr <= b1; cr++) for (let ck = a0; ck <= a1; ck++) {
+          if (ck >= k0 && ck <= k1 && cr >= r0 && cr <= r1) continue;
+          const ci = cr * this.kolC + ck;
+          if (this.grof.get(ci)?.stap === stap || this.cache.has(`${R}:${ck}:${cr}`)) continue;
+          const d = voorbakBrokScore(ck, cr, this._kader, mx, my, stream, inst, CH);
+          if (d < gSc) { gSc = d; gCk = ck; gCr = cr; }
+        }
+        if (gCk >= 0) {
+          const ci = gCr * this.kolC + gCk;
+          if (!this.basis.grond[ci]) this.grondStap(gCk, gCr, Math.max(0, this.limiet - this.werk));
+          if (this.basis.grond[ci] && this.werk < this.limiet) {
+            const gt0 = echtNu();
+            this.grofVan(view, gCk, gCr, true);
+            this.werk += Math.max(MIN_STAP, echtNu() - gt0);
+          }
+          grofGewarmd = true;
+        }
+      }
+    }
+    if (rustSleutel && !voorbakGestart && !this.taak && !grofGewarmd) this._rustSig = rustSleutel;
+    else if (!rustOverslaan) this._rustSig = '';
     verbruik(echtNu() - bakStart);
     this.klaarFrame = this.frame;
     {
@@ -3667,7 +3772,21 @@ export class TerreinLaag {
       gezien.add(id);
     }
     // nog nooit gebakken: de grove terugvalversie (hooguit GROF_PER_FRAME nieuwe per frame; de grondgegevens zijn
-    // daarna ook klaar voor het echte bakken)
+    // daarna ook klaar voor het echte bakken). Inkomende/middelste brokken eerst zodat die nooit zonder terugval blijven.
+    if (ontbreekt.length > 2) {
+      for (let q = 2; q < ontbreekt.length; q += 2) {
+        const ck = ontbreekt[q], cr = ontbreekt[q + 1];
+        const scQ = zichtBrokScore(ck, cr, mx, my, hw, hh, stream, CH);
+        let p = q - 2;
+        while (p >= 0 && zichtBrokScore(ontbreekt[p], ontbreekt[p + 1], mx, my, hw, hh, stream, CH) > scQ) {
+          ontbreekt[p + 2] = ontbreekt[p];
+          ontbreekt[p + 3] = ontbreekt[p + 1];
+          p -= 2;
+        }
+        ontbreekt[p + 2] = ck;
+        ontbreekt[p + 3] = cr;
+      }
+    }
     let grofBudget = GROF_PER_FRAME, grofEerste = true;
     const grofT0 = echtNu(), grofMs = vlucht ? GROF_MS.vlucht : GROF_MS.rust;
     for (let q = 0; q < ontbreekt.length; q += 2) {
@@ -3675,19 +3794,19 @@ export class TerreinLaag {
       const vers = this.grof.get(ci)?.stap !== stap, duur = !this.basis.grond[ci];
       const mag = grofBudget > 0 && (grofEerste || echtNu() - grofT0 < grofMs);
       const cv = this.grofVan(view, ck, cr, mag);
-      if (vers && mag) { grofBudget -= duur ? 3 : 1; grofEerste = false; }
+      if (vers && mag) { grofBudget -= duur ? 2 : 1; grofEerste = false; }
       if (!cv) continue;
       const x = naarX(ck * CH), y = naarY(cr * CH);
       c.drawImage(cv, MARGE, MARGE, CH, CH, x, y, naarX(ck * CH + CH) - x, naarY(cr * CH + CH) - y);
     }
     for (const br of getekend) {
       const x = naarX(br.ck * CH), y = naarY(br.cr * CH), bw = naarX(br.ck * CH + CH) - x, bh = naarY(br.cr * CH + CH) - y;
-      // C14d: een vers gebakken brok die de terugval vervangt, komt in OPKOMST_MS op over die terugval
-      const op = br.opT != null && !geenBeweging() ? (nu - br.opT) / OPKOMST_MS : 1;
+      // C14d/C23: een vers gebakken brok die de terugval vervangt, komt in OPKOMST_MS op over die terugval (uit bij nu <= 0, reduced-motion of kijk.mjs)
+      const op = br.opT != null && magInblenden(nu) ? (nu - br.opT) / OPKOMST_MS : 1;
       if (op < 1 && op >= 0) {
         const cv = this.grofVan(view, br.ck, br.cr, false);
         if (cv) c.drawImage(cv, MARGE, MARGE, CH, CH, x, y, bw, bh);
-        c.globalAlpha = a * Math.max(0, op);
+        c.globalAlpha = a * Math.max(0.18, op);
         c.drawImage(br.grond, x, y, bw, bh);
         c.globalAlpha = a;
         continue;
@@ -3782,26 +3901,81 @@ export class TerreinLaag {
     return beste;
   }
 
-  voorbak(view, k0, k1, r0, r1, R, glob, mx, my) {
-    const S = CH * R, bytes = S * S * 4 + 3 * MN * MN * 4;
-    if (this.cache.size >= MAX_CANVASSEN || this.bytes + bytes > DOEL_BYTES) return;
-    const s = view.state;
+  // C23: kiest het meest waardevolle nog niet actueel gebakken brok buiten beeld (richtingsbewust).
+  voorbakKandidaat(view, k0, k1, r0, r1, R, glob, mx, my, stap, stream, inst) {
+    const bereik = voorbakBereik([k0, k1, r0, r1], this.kolC, this.rijC, stream, inst);
+    if (!bereik) return null;
+    const [a0, a1, b0, b1] = bereik;
+    const s = view.state, kader = [k0, k1, r0, r1];
     let beste = null, bd = Infinity;
-    for (let cr = r0 - 1; cr <= r1 + 1; cr++) {
-      for (let ck = k0 - 1; ck <= k1 + 1; ck++) {
-        if (ck < 0 || cr < 0 || ck >= this.kolC || cr >= this.rijC) continue;
+    for (let cr = b0; cr <= b1; cr++) {
+      for (let ck = a0; ck <= a1; ck++) {
         if (ck >= k0 && ck <= k1 && cr >= r0 && cr <= r1) continue;
+        const d = voorbakBrokScore(ck, cr, kader, mx, my, stream, inst, CH);
+        if (!(d < bd)) continue;
         this.brokSig(s, ck, cr);
-        const polSig = `${glob}${this._e}`, sig = `${polSig}|${this._z}|${seizoensStap(s.dag)}`;
+        const polSig = `${glob}${this._e}`, sig = `${polSig}|${this._z}|${stap}`;
         const br = this.cache.get(`${R}:${ck}:${cr}`);
         if (br && br.sig === sig) continue;
-        const d = (ck * CH + CH / 2 - mx) ** 2 + (cr * CH + CH / 2 - my) ** 2;
-        if (d < bd) { bd = d; beste = { ck, cr, R, sig, polSig, z: this._z }; }
+        bd = d;
+        beste = { ck, cr, R, sig, polSig, z: this._z };
       }
     }
-    if (!beste) return;
-    if (!this.basis.grond[beste.cr * this.kolC + beste.ck]) this.grondStap(beste.ck, beste.cr); // C15a: in stappen
-    else this.begin(view, beste);
+    return beste;
+  }
+
+  // C23: controleert (en maakt bij uitvoer=true) ruimte in de cache voor een voorbakbrok met strenge anti-thrashing.
+  // Verdringt alleen oude andere-LOD brokken of verre/achterliggende brokken (ring >= 2 met duidelijke scorewinst).
+  kanRuimteMaken(kand, R, mx, my, stream, inst, uitvoer) {
+    const S = CH * R, bruto = S * S * 4 + 3 * MN * MN * 4;
+    const oud = this.cache.get(`${R}:${kand.ck}:${kand.cr}`);
+    const nodig = Math.max(0, bruto - (oud?.bytes ?? 0));
+    const slotNodig = oud ? 0 : 1;
+    const doelBytes = Math.min(DOEL_BYTES * inst.doelFractie, MAX_TOTAAL_DOEL - this.overheadBytes());
+    const tekortBytes = this.bytes + nodig - doelBytes;
+    const tekortSlots = this.cache.size + slotNodig - MAX_CANVASSEN;
+    if (tekortBytes <= 0 && tekortSlots <= 0) return true;
+    const kader = this._kader;
+    if (!kader) return false;
+    const [k0, k1, r0, r1] = kader;
+    const lijst = [];
+    for (const [sleutel, brok] of this.cache) {
+      if (brok.gebruikt === this.frame) continue;
+      const ring = ringAfstand(brok.ck, brok.cr, k0, k1, r0, r1);
+      const score = bewaarScore(brok.ck, brok.cr, brok.R, brok.gebruikt, this.frame, kader, mx, my, stream, R, CH);
+      const sl = { sleutel, brok, score, ring };
+      if (magVoorbakVerdringen(sl, kand.ck, kand.cr, this.frame, kader, mx, my, stream, R, CH)) lijst.push(sl);
+    }
+    if (!lijst.length) return false;
+    lijst.sort((a, b) => a.score - b.score);
+    let vrijBytes = 0, vrijSlots = 0, aantal = 0;
+    for (const sl of lijst) {
+      vrijBytes += sl.brok.bytes;
+      vrijSlots += 1;
+      aantal += 1;
+      if (vrijBytes >= tekortBytes && vrijSlots >= tekortSlots) break;
+    }
+    if (vrijBytes < tekortBytes || vrijSlots < tekortSlots) return false;
+    if (uitvoer) {
+      for (let i = 0; i < aantal; i++) {
+        const sl = lijst[i];
+        this.cache.delete(sl.sleutel);
+        this.bytes -= sl.brok.bytes;
+        this.geefTerug(sl.brok.grond);
+      }
+    }
+    return true;
+  }
+
+  voorbak(view, k0, k1, r0, r1, R, glob, mx, my, stap = seizoensStap(view.state.dag), stream = view.stream ?? null, inst = voorbakInstelling(view.kwTrap || 0)) {
+    if (!inst.aan) return false;
+    const beste = this.voorbakKandidaat(view, k0, k1, r0, r1, R, glob, mx, my, stap, stream, inst);
+    if (!beste) return false;
+    if (!this.kanRuimteMaken(beste, R, mx, my, stream, inst, true)) return false;
+    const ci = beste.cr * this.kolC + beste.ck;
+    if (!this.basis.grond[ci]) this.grondStap(beste.ck, beste.cr); // C15a: in stappen
+    if (this.basis.grond[ci]) this.begin(view, beste);
+    return true;
   }
 
   tekenWater(c, view, sc, nu, a, getekend, naarX, naarY) {

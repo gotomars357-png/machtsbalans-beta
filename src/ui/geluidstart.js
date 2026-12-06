@@ -43,6 +43,13 @@ window.addEventListener('order', (e) => {
     if (!d.ok) { geluid.speel('weiger', { gain: 0.6 }); return; }
     const type = d.order?.type;
     if (type === 'aansluiting' || type === 'ultimatum' || type === 'doorbraak') { geluid.speel('mijlpaal'); tril(14); }
+    else if (type === 'verdrag') {
+      const actie = d.order?.actie;
+      if (actie === 'aanvaard') { geluid.speel('verdrag_gesloten'); tril(14); }
+      else if (actie === 'zeg_op') { geluid.speel('verdrag_breuk'); tril([18, 40, 22]); }
+      else if (actie === 'wijs_af') { geluid.speel('tik', { variant: 'sluit' }); }
+      else { geluid.speel('akkoord'); tril(10); }
+    }
     else if (type === 'vrede') { geluid.speel('ping_vrede'); tril(12); }
     else if (AKKOORD_ORDERS[type]) { geluid.speel('akkoord'); tril(10); }
     else if (type === 'bouw') tril(10);

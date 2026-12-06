@@ -1,6 +1,5 @@
 // Browserlaag: leest packs, toont het startscherm en tekent de simulatie. Alle spelregels zitten in src/engine.
 
-import { loadPack } from '../engine/packloader.js';
 import { ENGINE_VERSION } from '../engine/defaults.js';
 import * as sim from '../engine/sim.js';
 import { KaartView } from './map.js';
@@ -15,6 +14,7 @@ import { toonEindoverzicht, startSessie, kaartGeklikt, gezondSpelen } from './ei
 import { toonUitdaging } from './uitdaging.js';
 import { toonScenarios, vernieuwScenarios, maakScenarioBalk, scenarioIntroHtml } from './scenarios.js';
 import { toonHuis, gekozenDoctrine, doctrineKort, rivaalInstelling } from './huis.js';
+import { vernieuwTrofeeen, wereldKaartHtml } from './trofeeen.js';
 import { extraEffectTekst, keuzeKnop } from './dilemma.js';
 import { cyberBlok, cyberTrede } from './cyber.js';
 import { verbouwBlok, sloopplaatsBlok } from './verbouwpaneel.js';
@@ -39,6 +39,7 @@ import { maakKwaliteit } from './kwaliteit.js'; // C19: lichte stand (Menu → B
 import { machtsbalansRegel, bijsturingWissels, speelstijlLijst, speelstijlUitleg } from '../engine/bijsturing.js'; // C18c + niveau: Meegroeiend (leest alleen)
 import { blokKoersRegel, rivaalInzichtBlok } from './aiplanpaneel.js'; // C21: koers, doorbraken en tegenzet van AI-rivalen
 import * as leren from './leren.js'; // C16d: lokaal speelverslag, pulskaartje en afhaakvraag (alleen lezen, nooit orders)
+import { laadPacksParallel, laadOpslagStappen, wereldRaster, wereldRasterStappen, maakLaadBeheer, standaardPlanStap } from './inladen.js'; // C23: parallel laden, chunked hervatten, warm eerste beeld
 import { isAanraak, kiesTekst } from './apparaat.js'; // C21a: één manier om een aanraakscherm te herkennen
 import { maakLegerbalk, stopOrders } from './legerbalk.js'; // C21a: leger besturen met tikken
 import { maakKolonievel, isOnbewoond } from './kolonievel.js'; // C21a: het vel "Onbewoond land"
@@ -59,7 +60,7 @@ const plus = (n, d = 1) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(d)}`;
 const pct = (n, d = 0) => `${(n * 100).toFixed(d)}%`;
 
 const readText = async (p) => {
-  const r = await fetch(p, { cache: 'no-cache' });
+  const r = await fetch(p);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 };
@@ -84,6 +85,7 @@ kwaliteit.bindInvoer();
 const evenwicht = maakEvenwicht({ ui }); // C16a: evenwichtsbalk en oplosser-kaartje (src/ui/evenwicht.js)
 zetOrderBron(() => ui.state); // C16b: het ordersignaal leest de spelstand voor 'bouwfeedback'
 const bewaren = maakBewaren({ ui, sim, laadSpel: (o, opt) => laadSpel(o, opt), zetTempo: (t) => zetTempo(t), zetTab: (t) => zetTab(t), toast: (...a) => toast(...a), naarStart: () => naarStart() }); // C17a
+const inladen = maakLaadBeheer(); // C23: laadgeneratie (tegen dubbelklik-races) en rustige laadovergang
 const bouwlade = maakBouwlade({ ui, geef: (o) => geef(o), startBouwModus: (id) => startBouwModus(id), stopBouwModus: () => stopBouwModus(), gebied: () => gebieden?.huidig() ?? null, openGebieden: (el) => gebieden?.wissel(el) }); // C16b: telefoon
 const gebieden = maakGebieden({ ui, bouwlade, geef: (o) => geef(o), toast: (...a) => toast(...a) }); // C17c
 // C21a: legerbalk (selectie sturen met tikken) en het vel "Onbewoond land" (kolonie stichten met tikken).
@@ -141,19 +143,30 @@ async function init() {
   try {
     index = JSON.parse(await readText('packs/index.json'));
     if (!Array.isArray(index)) throw new Error('geen lijst');
-    for (const item of index) {
-      const res = await loadPack(item.pad, readText);
-      ui.packs.push({ item, ...res });
-    }
   } catch (e) {
     ui.packs = [];
     $('#start-laden').hidden = true;
     $('#start-fout').hidden = false;
     $('#start-fout-tekst').textContent = 'De werelden konden niet geladen worden. Controleer je verbinding en probeer het opnieuw.';
     console.warn('werelden laden', e);
+    bewaren.verbergLaadmelding();
     bewaren.hervatBijOpstart(); // ruimt de vroege laadmelding op (er is niets te hervatten zonder werelden)
     return;
   }
+  const hervatPack = bewaren.hervatPackId();
+  let hervatGestart = false;
+  const geladenPacks = await laadPacksParallel(index, readText, {
+    prioriteitId: hervatPack,
+    onVoortgang: ({ klaar, totaal }) => {
+      const el = $('#start-laden');
+      if (el && !el.hidden) el.innerHTML = `<span class="bw-draai" aria-hidden="true"></span>Werelden laden… (${klaar}/${totaal})`;
+    },
+    onPrioriteitKlaar: (res) => {
+      ui.packs = [res];
+      hervatGestart = bewaren.hervatBijOpstart();
+    },
+  });
+  ui.packs = geladenPacks;
   $('#start-laden').hidden = true;
   $('#start-kies').hidden = false;
   zetOnthoudenKeuzes();
@@ -164,7 +177,7 @@ async function init() {
   const eerste = ui.packs.find((p) => p.pack?.meta.id === k.pack && speelbaarPack(p) && !isMakerPack(p))
     ?? ui.packs.find((p) => speelbaarPack(p) && !isMakerPack(p)) ?? ui.packs.find(speelbaarPack);
   if (eerste) kiesPack(eerste); else renderPacks();
-  bewaren.hervatBijOpstart(); // C17a: stond er een potje klaar, dan meteen terug, op pauze (het startscherm staat er al achter)
+  if (!hervatGestart) bewaren.hervatBijOpstart(); // C17a/C23: stond er een potje klaar, dan meteen terug, op pauze (het startscherm staat er al achter)
 }
 $('#start-opnieuw').onclick = () => init();
 
@@ -196,13 +209,16 @@ function wereldKaartje(p) {
 }
 
 function renderPacks() {
+  const tf = vernieuwTrofeeen(ui.packs);
   const kaart = (p, i) => {
     const w = wereldKaartje(p);
     const gekozen = ui.gekozenPack === p;
     const f = p.rapport.fouten.length;
+    const info = tf?.perWereld?.[p.pack?.meta?.id] ?? null;
+    const merk = info?.gewonnen ? ' ★' : '';
     return `<button type="button" class="wereld ${gekozen ? 'gekozen' : ''}" data-pack="${i}" role="radio" aria-checked="${gekozen}" style="--wereld:${esc(w.kleur)}" ${f ? 'disabled' : ''}>
       <span class="w-beeld" aria-hidden="true">${esc(w.icoon)}</span>
-      <span class="w-tekst"><b>${esc(w.naam)}</b><span>${esc(f ? `Kan niet starten (${f} fout${f > 1 ? 'en' : ''}).` : w.zin)}</span></span>
+      <span class="w-tekst"><b>${esc(w.naam)}${merk}</b><span>${esc(f ? `Kan niet starten (${f} fout${f > 1 ? 'en' : ''}).` : w.zin)}</span></span>
       <span class="w-vink" aria-hidden="true">${gekozen ? '✓' : ''}</span>
     </button>`;
   };
@@ -335,15 +351,53 @@ function opslagUitOudereVersie(opslag, pack) {
   return v != null && v !== pack?.meta?.versie;
 }
 
-function laadSpel(opslag, { stil = false, bestand = false } = {}) { // C17a: stil bij hervatten; camera, tabblad en pauze zet bewaren.js
+function laadSpel(opslag, { stil = false, direct = false, bestand = false, voorWarm = null } = {}) { // C17a/C21a/C23: chunked hervatten met voortgang; direct voor synchrone tests
   const p = ui.packs.find((x) => x.pack?.meta.id === opslag.pack?.id);
   if (!p) { toast(`Laden mislukt: wereld '${opslag.pack?.id}' is niet geïnstalleerd.`, 'slecht'); return false; }
   if (opslagUitOudereVersie(opslag, p.pack)) toast('Deze opslag komt uit een oudere versie van het spel en kan anders verlopen.', 'slecht');
-  const res = sim.laadOpslag(p.pack, opslag);
-  if (!res.ok) toast(`Let op: ${res.reden}`, 'slecht');
-  startSpel(p.pack, opslag.instellingen, null, res.state, { bestand });
-  if (!stil) toast(`Spel geladen op dag ${res.state.dag}.`, 'goed');
-  return true;
+  if (direct) {
+    const res = sim.laadOpslag(p.pack, opslag);
+    if (!res.ok) toast(`Let op: ${res.reden}`, 'slecht');
+    startSpel(p.pack, opslag.instellingen, null, res.state, { direct: true, bestand, voorWarm });
+    if (!stil) toast(`Spel geladen op dag ${res.state.dag}.`, 'goed');
+    return true;
+  }
+  const spoor = inladen.nieuwSpoor();
+  zorgVoorKaart();
+  bewaren.verbergLaadmelding();
+  const einddag = Math.max(0, Number(opslag.einddag) || 0);
+  inladen.toon({
+    titel: `${p.pack.meta.naam} laden…`,
+    sub: einddag ? `Dag 0 van ${einddag}` : 'Spelstand voorbereiden…',
+    fractie: 0.05,
+  });
+  return (async () => {
+    try {
+      await standaardPlanStap();
+      if (!spoor.actief()) return false;
+      const res = await laadOpslagStappen(p.pack, opslag, {
+        gestopt: () => !spoor.actief(),
+        onVoortgang: ({ dag, einddag: eind, fractie }) => {
+          inladen.werkBij({
+            sub: eind ? `Dag ${dag} van ${eind}` : 'Spelstand herstellen…',
+            fractie: 0.06 + fractie * 0.72,
+          });
+        },
+      });
+      if (res.geannuleerd || !spoor.actief()) return false;
+      if (!res.ok) toast(`Let op: ${res.reden}`, 'slecht');
+      const ok = await startSpel(p.pack, opslag.instellingen, null, res.state, { spoor, fractieStart: 0.78, bestand, voorWarm });
+      if (!ok) return false;
+      if (!stil) toast(`Spel geladen op dag ${res.state.dag}.`, 'goed');
+      return true;
+    } catch (e) {
+      if (spoor.actief()) {
+        inladen.verberg({ direct: true });
+        toast(`Laden mislukt: ${e.message}`, 'slecht');
+      }
+      return false;
+    }
+  })();
 }
 
 function slaOp() {
@@ -364,8 +418,35 @@ function downloadOpslag() {
 
 // ---------- spel starten ----------
 
-function startSpel(pack, inst, replay = null, geladen = null, opties = {}) { // opties: { hervatStap } (C21a)
-  ui.state = geladen ?? sim.createGame(pack, inst);
+function zorgVoorKaart() {
+  if (ui.kaart) return ui.kaart;
+  ui.kaart = new KaartView($('#kaart'), $('#kaart-wrap'), {
+    onSelect: (idx, t, x, y) => klikOpKaart(idx, t, x, y),
+    onHover: (idx, t, x, y) => toonTip(idx, t, x, y),
+    onPlaats: (t) => plaatsOp(t),
+    onKandidaat: (t) => bouwlade?.verplaats(t), // C16b: de eerste tik verplaatst het voorbeeld
+    onAnnuleer: () => stopBouwModus(),
+    onKlikEenheid: (id, erbij) => {
+      if (!erbij) ui.selectie.clear();
+      if (ui.selectie.has(id) && erbij) ui.selectie.delete(id); else ui.selectie.add(id);
+      ui.dirty = true;
+    },
+    onGebied: (x0, y0, x1, y1, erbij) => {
+      if (!erbij) ui.selectie.clear();
+      for (const u of ui.state.eenheden) {
+        if (u.land === ui.state.speler && u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1) ui.selectie.add(u.id);
+      }
+      ui.dirty = true;
+      if (ui.selectie.size && ui.tab !== 'leger') zetTab('leger');
+    },
+    onRechtsklik: (t) => { legerbalk?.stopDoel(); if (ui.selectie.size) stuurEenheden(t); }, // C21a: lang drukken stopt de doelmodus
+    onDoel: (t) => legerbalk?.opDoel(t) ?? false, // C21a: doelmodus van de legerbalk (tik = rechtsklik op dat punt)
+  });
+  return ui.kaart;
+}
+
+function activeerSpel(pack, state, raster, { replay = null, geladen = null, voorWarm = null, opties = {} } = {}) {
+  ui.state = state;
   krant.reset(ui.state, performance.now());
   ui.autoDag = null; // nieuwe of geladen partij: de autosave-teller begint opnieuw
   startSessie();
@@ -381,30 +462,7 @@ function startSpel(pack, inst, replay = null, geladen = null, opties = {}) { // 
   for (const el of document.querySelectorAll('[data-zone]')) el._html = null;
   $('#start').hidden = true;
   $('#spel').hidden = false;
-  if (!ui.kaart) {
-    ui.kaart = new KaartView($('#kaart'), $('#kaart-wrap'), {
-      onSelect: (idx, t, x, y) => klikOpKaart(idx, t, x, y),
-      onHover: (idx, t, x, y) => toonTip(idx, t, x, y),
-      onPlaats: (t) => plaatsOp(t),
-      onKandidaat: (t) => bouwlade?.verplaats(t), // C16b: de eerste tik verplaatst het voorbeeld
-      onAnnuleer: () => stopBouwModus(),
-      onKlikEenheid: (id, erbij) => {
-        if (!erbij) ui.selectie.clear();
-        if (ui.selectie.has(id) && erbij) ui.selectie.delete(id); else ui.selectie.add(id);
-        ui.dirty = true;
-      },
-      onGebied: (x0, y0, x1, y1, erbij) => {
-        if (!erbij) ui.selectie.clear();
-        for (const u of ui.state.eenheden) {
-          if (u.land === ui.state.speler && u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1) ui.selectie.add(u.id);
-        }
-        ui.dirty = true;
-        if (ui.selectie.size && ui.tab !== 'leger') zetTab('leger');
-      },
-      onRechtsklik: (t) => { legerbalk?.stopDoel(); if (ui.selectie.size) stuurEenheden(t); }, // C21a: lang drukken stopt de doelmodus
-      onDoel: (t) => legerbalk?.opDoel(t) ?? false, // C21a: doelmodus van de legerbalk (tik = rechtsklik op dat punt)
-    });
-  }
+  zorgVoorKaart();
   ui.kaart.geselecteerd = -1;
   ui.context = null;
   ui.selectie = new Set();
@@ -412,7 +470,7 @@ function startSpel(pack, inst, replay = null, geladen = null, opties = {}) { // 
   legerbalk?.stopDoel(); kolonievel?.sluit(); // C21a
   stopBouwModus();
   bouwlade?.sluit(); // C16b: een nieuwe partij begint met de lade dicht
-  ui.kaart.laad(ui.state);
+  ui.kaart.laad(ui.state, raster);
   renderLegenda();
   zetTab('economie');
   zetTempo(0);
@@ -420,12 +478,60 @@ function startSpel(pack, inst, replay = null, geladen = null, opties = {}) { // 
     toast('Replay: je kijkt mee, orders zijn uitgeschakeld.', 'info');
     zetTempo(4);
   }
+  voorWarm?.();
   ui.dirty = true;
   renderUI();
   startTutorial(pack, { replay, geladen, opties });
   doelbalk.start({ geladen: !!geladen, replay: !!replay });
   scenariobalk.start();
   if (!replay && !geladen) toonIntro(); // C21a: na startTutorial, zodat de intro weet of de rondleiding loopt
+}
+
+function startSpel(pack, inst, replay = null, geladen = null, opties = {}) {
+  // Maak KaartView altijd synchroon aan vóór een await (behoudt ook kijk.mjs-compatibiliteit).
+  zorgVoorKaart();
+  if (opties.direct) {
+    const state = geladen ?? sim.createGame(pack, inst);
+    const raster = wereldRaster(state.pack.geo, state.landen.length);
+    activeerSpel(pack, state, raster, { replay, geladen, voorWarm: opties.voorWarm, opties });
+    try { ui.kaart?.teken(0, 0, 1); } catch { /* veilige warm-up */ }
+    return true;
+  }
+  const eigenSpoor = !opties.spoor;
+  const spoor = opties.spoor ?? inladen.nieuwSpoor();
+  const basisF = opties.fractieStart ?? 0.2;
+  const spanF = 0.92 - basisF;
+  if (eigenSpoor) {
+    inladen.toon({ titel: `${pack.meta.naam} voorbereiden…`, sub: 'Wereld opbouwen…', fractie: basisF });
+  } else {
+    inladen.werkBij({ sub: 'Kaart opbouwen…', fractie: basisF });
+  }
+  return (async () => {
+    try {
+      if (eigenSpoor) await standaardPlanStap();
+      if (!spoor.actief()) return false;
+      const state = geladen ?? sim.createGame(pack, inst);
+      const raster = await wereldRasterStappen(state.pack.geo, state.landen.length, {
+        gestopt: () => !spoor.actief(),
+        onVoortgang: (f) => inladen.werkBij({ sub: 'Kaart opbouwen…', fractie: basisF + f * spanF }),
+      });
+      if (!spoor.actief() || !raster) return false;
+      inladen.werkBij({ sub: 'Eerste beeld klaarzetten…', fractie: 0.96 });
+      activeerSpel(pack, state, raster, { replay, geladen, voorWarm: opties.voorWarm, opties });
+      // Pad D: teken één warm eerste kaartbeeld achter de sluier zodat basiskaart, infra en startregio direct scherp staan.
+      try { ui.kaart?.teken(0, 0, 1); } catch { /* tekenfout mag starten nooit blokkeren */ }
+      inladen.werkBij({ fractie: 1 });
+      await standaardPlanStap();
+      if (spoor.actief()) inladen.verberg();
+      return spoor.actief();
+    } catch (e) {
+      if (spoor.actief()) {
+        inladen.verberg({ direct: true });
+        toast(`Starten mislukt: ${e.message}`, 'slecht');
+      }
+      return false;
+    }
+  })();
 }
 
 function renderLegenda() {
@@ -1983,6 +2089,7 @@ function naarStart() {
   toonVerderKnop();
   toonHuis(ui.gekozenPack?.pack);
   vernieuwScenarios();
+  renderPacks();
 }
 
 // ---------- tutorial en tips (B5, B21) ----------

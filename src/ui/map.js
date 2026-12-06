@@ -12,6 +12,7 @@ import { tekenVerbouwing } from './detail.js';
 import { tekenSloopplaats, tekenLeegKavel } from './sloopplaats.js';
 import { veer, vluchtPlan, nalopen, veegSnelheid, volgendeVerdieping, ankerMidden, begrensPunt, ZOOM_TAU, PIJL_SNELHEID, PIJL_TIK } from './camera.js';
 import { TerreinLaag } from './terrein.js';
+import { KaartStream } from './kaartstream.js'; // C23: bewegingsvoorspelling voor kaart-streaming
 import { zoekPad } from '../engine/leger.js';
 import { tekenUitval, tekenCyberFlits, CYBER_KLEUR } from './cyber.js';
 import { LevenLaag } from './leven.js';
@@ -31,6 +32,7 @@ import { zetVlucht } from './detail.js';
 import { BrandhaardLaag } from './brandhaard.js';
 import { LevendeKaart } from './pings.js';
 import { tekenLabels } from './bouwfeedback.js'; // C16c: zwevend label na een bouwopdracht
+import { tekenVerdragLijnen, maakTikRimpels } from './verdraglijnen.js'; // C23: diplomatieke verdragslijnen en tik-rimpel
 import { Wegennet, KLASSE, KNOOP, PROFIEL, verkeersTijd } from './wegennet.js';
 
 // Vanaf deze zoom tekent de kaart vakjes als echte plekken: huizen, akkers, fabrieken, bomen.
@@ -77,6 +79,7 @@ export class KaartView {
     this.lichtSprite = maakGloed();
     this.wolk = maakWolk();
     this.terreinLaag = new TerreinLaag();
+    this.stream = new KaartStream(); // C23: bewegingsvoorspelling & slimme brok-streaming
     this.levenLaag = new LevenLaag();
     this.infraLaag = new InfraLaag();
     this.sfeerLaag = new SfeerLaag();
@@ -94,6 +97,7 @@ export class KaartView {
     this.brandLaag = new BrandhaardLaag();
     this.levend = new LevendeKaart(this);
     this.wegennet = new Wegennet();
+    this._rimpels = maakTikRimpels();
     this.wegennetDebug = false; // tekent klassen, knopen en poorten van het net over alles heen
     this.bron = document.createElement('canvas');
     this.bron.width = 1000;
@@ -322,29 +326,35 @@ export class KaartView {
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
   }
 
-  laad(state) {
+  laad(state, raster = null) {
     this.state = state;
     this.geo = state.pack.geo;
     const W = 1000, H = 620;
-    const eigenaar = new Int16Array(W * H);
-    const schaduw = new Float32Array(W * H);
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = y * W + x;
-        eigenaar[i] = this.geo.eigenaarOp(x + 0.5, y + 0.5);
-        schaduw[i] = this.geo.ruis(x * 0.05 + 100, y * 0.05 + 100);
+    if (raster?.eigenaar && raster?.schaduw && raster?.midden) {
+      this.eigenaar = raster.eigenaar;
+      this.schaduw = raster.schaduw;
+      this.midden = raster.midden;
+    } else {
+      const eigenaar = new Int16Array(W * H);
+      const schaduw = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          eigenaar[i] = this.geo.eigenaarOp(x + 0.5, y + 0.5);
+          schaduw[i] = this.geo.ruis(x * 0.05 + 100, y * 0.05 + 100);
+        }
       }
-    }
-    this.eigenaar = eigenaar;
-    this.schaduw = schaduw;
-    const som = state.landen.map(() => ({ x: 0, y: 0, n: 0 }));
-    for (let y = 0; y < H; y += 2) {
-      for (let x = 0; x < W; x += 2) {
-        const e = eigenaar[y * W + x];
-        if (e >= 0) { som[e].x += x; som[e].y += y; som[e].n += 1; }
+      this.eigenaar = eigenaar;
+      this.schaduw = schaduw;
+      const som = state.landen.map(() => ({ x: 0, y: 0, n: 0 }));
+      for (let y = 0; y < H; y += 2) {
+        for (let x = 0; x < W; x += 2) {
+          const e = eigenaar[y * W + x];
+          if (e >= 0) { som[e].x += x; som[e].y += y; som[e].n += 1; }
+        }
       }
+      this.midden = som.map((s) => (s.n ? { x: s.x / s.n, y: s.y / s.n } : null));
     }
-    this.midden = som.map((s) => (s.n ? { x: s.x / s.n, y: s.y / s.n } : null));
     this.beeld = this.bron.getContext('2d').createImageData(W, H);
     this.handtekening = '';
     this.zoom = 1;
@@ -368,6 +378,7 @@ export class KaartView {
     this.zeeLaag.laad(this);
     this.werkLaag.laad(this);
     this.hemelLaag.laad(this);
+    this.stream?.reset(this.cx, this.cy, this.zoom);
     this.ligplek = null;
   }
 
@@ -521,6 +532,7 @@ export class KaartView {
         if (this.anker && this.zoomDoel != null) { this.anker.wx += this.cx - ox; this.anker.wy += this.cy - oy; }
       }
     }
+    this.stream?.werkBij(this, dt);
   }
 
   naarLand(idx, zoom = 3) {
@@ -572,6 +584,7 @@ export class KaartView {
   klik(e, shift) {
     if (this.levend?.klikVoor(e, this)) return;
     const [wx, wy] = this.muisWereld(e);
+    this._rimpels?.tik(wx, wy, this.nu);
     const t = tegelOp(this.geo, wx, wy);
     if (this.bouwModus) { this.bouwKlik(e, t); return; }
     // C21a: doelmodus van de legerbalk (Ga naar / Val aan): deze tik doet wat een rechtsklik op dit punt doet.
@@ -786,7 +799,9 @@ export class KaartView {
     this.tekenGolven(c, sc, nu);
     this.brandLaag.teken(c, this, sc, nu);
     if (this.wegennetDebug) this.tekenNetDebug(c, sc);
+    tekenVerdragLijnen(c, this, sc, nu);
     this.tekenStrategisch(c, sc);
+    this._rimpels?.teken(c, this, nu);
     this.tekenMarkeringen(c);
     this.levend?.teken(c, this);
     zetBeeldTijd(echtNu() - t0);
