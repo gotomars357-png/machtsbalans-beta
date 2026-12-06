@@ -1,0 +1,37 @@
+[
+  {
+    "id": "zonnestroom", "naam": "Zonnestroom", "rol": "energie", "icoon": "☀", "kleur": "#f5b83d",
+    "start": 150, "opslag_max": 550,
+    "tekort_effect": { "stabiliteit": -16, "productie_factor": 0.4 },
+    "waarschuw_dagen": 40,
+    "advies": "Zonnestroom is goedkoop uit te breiden; zonder stroom vallen ontzilting en industrie stil."
+  },
+  {
+    "id": "bouwertsen", "naam": "Bouwertsen", "rol": "grondstof", "icoon": "⛏", "kleur": "#b5825b",
+    "start": 140, "opslag_max": 500,
+    "tekort_effect": { "stabiliteit": -5 },
+    "waarschuw_dagen": 25,
+    "advies": "Bouwertsen zijn schaars in de woestijn — benut bergkammen, kolonies of de wereldmarkt."
+  },
+  {
+    "id": "oasewater", "naam": "Oasewater & oogst", "rol": "voedsel", "icoon": "💧", "kleur": "#4db8c9",
+    "start": 120, "opslag_max": 480,
+    "tekort_effect": { "stabiliteit": -32, "productie_factor": 0.78 },
+    "waarschuw_dagen": 45,
+    "advies": "Oasewater is de levensader van de corridor: een tekort slaat direct op stabiliteit en bevolking."
+  },
+  {
+    "id": "kapitaal", "naam": "Kapitaal", "rol": "geld", "icoon": "◈", "kleur": "#e8d7a5",
+    "start": 320, "opslag_max": null
+  },
+  {
+    "id": "zonnetech", "naam": "Zonnetech & optiek", "rol": "tech", "icoon": "🔆", "kleur": "#8fb8ff",
+    "start": 0, "opslag_max": 300,
+    "vol_waarschuwing": true,
+    "advies": "Zonnetech versnelt opslag, ontzilting en je technologiefactor; volle opslag is verspilling."
+  },
+  {
+    "id": "stabiliteit", "naam": "Stabiliteit", "rol": "stabiliteit", "icoon": "⚖", "kleur": "#d6a2e8",
+    "start": 65
+  }
+]

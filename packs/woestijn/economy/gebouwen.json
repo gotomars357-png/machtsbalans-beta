@@ -1,0 +1,218 @@
+[
+  {
+    "id": "centrale", "naam": "Thermische zonnecentrale", "icoon": "⚡", "terrein": ["vlakte", "kust", "bos"],
+    "kosten": { "kapitaal": 85, "bouwertsen": 20 }, "bouwtijd": 8,
+    "productie": { "zonnestroom": 14 }, "verbruik": { "bouwertsen": 0.8 },
+    "beschrijving": "Spiegeltoren met warmteopslag: levert veel stroom en trotseert zandstormen, maar vraagt wat bouwertsen voor onderhoud.",
+    "specialisaties": [
+      {
+        "id": "gas", "naam": "Gasturbine-piek", "icoon": "🔥",
+        "kosten_factor": 0.9, "bouwtijd_factor": 0.9, "effect_bonus": 0.2, "verbruik_factor": 1.4, "onderhoud_factor": 1.0,
+        "voordeel": "Goedkoper en sneller te verbouwen, +20% extra stroomopbrengst.",
+        "keerzijde": "Verbruikt 40% meer bouwertsen: kwetsbaar bij grondstofschaarste."
+      },
+      {
+        "id": "kern", "naam": "Zoutopslag-toren", "icoon": "☀",
+        "kosten_factor": 1.3, "bouwtijd_factor": 1.35, "effect_bonus": 0.55, "verbruik_factor": 0.35, "onderhoud_factor": 1.45,
+        "land_effecten": { "stabiliteit": -1.5 },
+        "voordeel": "+55% extra zonnestroom met 65% minder ertsverbruik.",
+        "keerzijde": "Duurder, langer in aanbouw, hoger onderhoud en −1,5 stabiliteit door hitteoverlast."
+      }
+    ]
+  },
+  {
+    "id": "zonneveld", "naam": "Zonneveld", "icoon": "☀", "terrein": ["vlakte"],
+    "kosten": { "kapitaal": 120, "bouwertsen": 10 }, "bouwtijd": 8,
+    "productie": { "zonnestroom": 10.5 },
+    "beschrijving": "Goedkope zonnepanelen op de open woestijnvlakte: nul grondstofverbruik, maar gevoelig voor zandstormen."
+  },
+  {
+    "id": "mijn", "naam": "Woestijnmijn", "icoon": "⛏", "terrein": ["berg"],
+    "kosten": { "kapitaal": 75 }, "bouwtijd": 6,
+    "productie": { "bouwertsen": 5.5 }, "verbruik": { "zonnestroom": 1.5 },
+    "beschrijving": "Alleen op rotskammen en bergen. Erts is schaars in de woestijn: bewaak je mijnen goed."
+  },
+  {
+    "id": "oasebos", "naam": "Steengroeve & palmbos", "icoon": "🪓", "terrein": ["bos"],
+    "kosten": { "kapitaal": 60 }, "bouwtijd": 5,
+    "productie": { "bouwertsen": 3.5 },
+    "beschrijving": "Wint bouwmateriaal rond schaarse oasebossen, zonder stroomverbruik."
+  },
+  {
+    "id": "oaseput", "naam": "Oase & ontzilting", "icoon": "💧", "terrein": ["kust", "vlakte"],
+    "kosten": { "kapitaal": 65 }, "bouwtijd": 6,
+    "productie": { "oasewater": 8.5 }, "verbruik": { "zonnestroom": 1.2 },
+    "beschrijving": "Zet zonnestroom om in zoet oasewater en kustlandbouw. Onmisbaar voor bevolking en rust.",
+    "specialisaties": [
+      {
+        "id": "intensief", "naam": "Kustontzilting", "icoon": "🌊",
+        "kosten_factor": 1.0, "bouwtijd_factor": 0.95, "effect_bonus": 0.45, "verbruik_factor": 1.5, "onderhoud_factor": 1.15,
+        "land_effecten": { "stabiliteit": -0.8 },
+        "voordeel": "+45% extra oasewater voor snelle bevolkingsgroei.",
+        "keerzijde": "+50% stroomverbruik en −0,8 stabiliteit door pekelafvoer langs de kust."
+      },
+      {
+        "id": "kringloop", "naam": "Druppeloase", "icoon": "🌱",
+        "kosten_factor": 1.1, "bouwtijd_factor": 1.05, "effect_bonus": 0.1, "verbruik_factor": 0.5, "onderhoud_factor": 0.9,
+        "land_effecten": { "stabiliteit": 1.2 },
+        "voordeel": "Half zoveel stroomverbruik en +1,2 stabiliteit in omliggende oases.",
+        "keerzijde": "Minder piekopbrengst dan zware kustontzilting."
+      }
+    ]
+  },
+  {
+    "id": "industrie", "naam": "Zonne-industrie", "icoon": "🏭", "terrein": ["vlakte", "kust", "bos"],
+    "kosten": { "kapitaal": 110, "bouwertsen": 30 }, "bouwtijd": 10,
+    "kapitaalvoorraad": 42, "verbruik": { "zonnestroom": 2.2, "bouwertsen": 0.5 },
+    "beschrijving": "Verwerkt zonne-energie en mineralen tot hoogwaardige export en kapitaalvoorraad.",
+    "specialisaties": [
+      {
+        "id": "automatisering", "naam": "Spiegel-automatisering", "icoon": "🤖",
+        "kosten_factor": 1.15, "bouwtijd_factor": 1.1, "effect_bonus": 0.25, "verbruik_factor": 1.35, "onderhoud_factor": 1.3,
+        "land_effecten": { "productiviteit": 0.015 },
+        "voordeel": "+25% extra kapitaalvoorraad en +1,5% productiviteit.",
+        "keerzijde": "+35% stroom- en ertsverbruik en hoger onderhoud."
+      },
+      {
+        "id": "circulair", "naam": "Waterzuinige fabriek", "icoon": "♻",
+        "kosten_factor": 1.2, "bouwtijd_factor": 1.15, "effect_bonus": -0.1, "verbruik_factor": 0.55, "onderhoud_factor": 0.9,
+        "land_effecten": { "stabiliteit": 1 },
+        "voordeel": "45% minder verbruik, lager onderhoud en +1 stabiliteit.",
+        "keerzijde": "Duurder om te verbouwen en 10% minder piekopbrengst."
+      }
+    ]
+  },
+  {
+    "id": "optiekfabriek", "naam": "Zonnetech-fabriek", "icoon": "🔆", "terrein": ["vlakte", "kust"],
+    "kosten": { "kapitaal": 245, "bouwertsen": 60 }, "bouwtijd": 15,
+    "productie": { "zonnetech": 1.2 }, "verbruik": { "zonnestroom": 4.5, "bouwertsen": 1.5 },
+    "beschrijving": "Produceert optiek, opslagcellen en ontziltingstechniek voor je technologiefactor A."
+  },
+  {
+    "id": "haven", "naam": "Kanaalhaven", "icoon": "⚓", "terrein": ["kust"],
+    "kosten": { "kapitaal": 130, "bouwertsen": 24 }, "bouwtijd": 9,
+    "productie": { "kapitaal": 2.4 }, "verbruik": { "zonnestroom": 1 },
+    "handel_bonus": 0.35, "opslag_bonus": 130,
+    "beschrijving": "Sluiskade aan de Spiegelzee: +35% handelsinkomen, extra opslag en werf voor kanaalschepen.",
+    "specialisaties": [
+      {
+        "id": "handelsknooppunt", "naam": "Kanaal-overslag", "icoon": "🚢",
+        "kosten_factor": 1.1, "bouwtijd_factor": 1.0, "effect_bonus": 0.2, "verbruik_factor": 1.2, "onderhoud_factor": 1.3,
+        "land_effecten": { "handel_bonus": 0.12 },
+        "voordeel": "+20% havenopbrengst en +12% extra handelsinkomsten.",
+        "keerzijde": "Hoger onderhoud en kwetsbaar bij kanaalopstopping of blokkade."
+      },
+      {
+        "id": "marinehaven", "naam": "Kanaalwacht-dok", "icoon": "⚓",
+        "kosten_factor": 1.1, "bouwtijd_factor": 1.1, "effect_bonus": -0.15, "verbruik_factor": 1.1, "onderhoud_factor": 1.2,
+        "land_effecten": { "leger_korting": 0.05, "moraal": 2 },
+        "voordeel": "5% goedkoper leger en +2 strijdbereidheid.",
+        "keerzijde": "15% minder haven- en handelsopbrengst."
+      }
+    ]
+  },
+  {
+    "id": "opslag", "naam": "Watertoren & depot", "icoon": "📦", "knooppunt": true,
+    "kosten": { "kapitaal": 75, "bouwertsen": 15 }, "bouwtijd": 6,
+    "opslag_bonus": 320, "kapitaalvoorraad": 10,
+    "beschrijving": "Nieuw knooppunt in de woestijn: omliggende gebouwen draaien op vol rendement en je water- en stroombuffers groeien."
+  },
+  {
+    "id": "woonwijk", "naam": "Oasewijk", "icoon": "🏘", "categorie": "maatschappij", "terrein": ["vlakte", "kust", "bos"],
+    "kosten": { "kapitaal": 60, "bouwertsen": 15 }, "bouwtijd": 6,
+    "woningen": 12, "verbruik": { "zonnestroom": 0.6 },
+    "beschrijving": "Woonruimte voor 12 mln inwoners met schaduwstraten en waterleiding.",
+    "specialisaties": [
+      {
+        "id": "hoogbouw", "naam": "Schaduwtorens", "icoon": "🏢",
+        "kosten_factor": 1.0, "bouwtijd_factor": 1.0, "effect_bonus": 0.45, "verbruik_factor": 1.4, "onderhoud_factor": 1.1,
+        "land_effecten": { "stabiliteit": -1.5 },
+        "voordeel": "+45% extra woonruimte voor snelle stedelijke groei.",
+        "keerzijde": "+40% stroomverbruik voor koeling en −1,5 stabiliteit."
+      },
+      {
+        "id": "groen", "naam": "Koelende tuinwijk", "icoon": "🌳",
+        "kosten_factor": 1.1, "bouwtijd_factor": 1.0, "effect_bonus": -0.1, "verbruik_factor": 0.75, "onderhoud_factor": 1.1,
+        "land_effecten": { "stabiliteit": 2, "weerbaarheid": 1.5 },
+        "voordeel": "+2 stabiliteit, +1,5 weerbaarheid en minder stroomverbruik.",
+        "keerzijde": "10% minder woningen dan een gewone uitbreiding."
+      }
+    ]
+  },
+  {
+    "id": "school", "naam": "Techniekschool", "icoon": "🏫", "categorie": "maatschappij", "terrein": ["vlakte", "kust"],
+    "kosten": { "kapitaal": 90 }, "bouwtijd": 8,
+    "tech_groei": 0.00004, "productiviteit": 0.015, "weerbaarheid": 3, "onderhoud": 1,
+    "beschrijving": "Leidt water- en zonne-ingenieurs op; verhoogt productiviteit en weerbaarheid."
+  },
+  {
+    "id": "universiteit", "naam": "Zonne-academie", "icoon": "🎓", "categorie": "maatschappij", "terrein": ["vlakte", "kust"],
+    "kosten": { "kapitaal": 215, "bouwertsen": 28 }, "bouwtijd": 15,
+    "tech_groei": 0.00012, "productiviteit": 0.02, "weerbaarheid": 4, "onderhoud": 2.5,
+    "beschrijving": "Onderzoek naar energieopslag en ontzilting: sterke technologiegroei."
+  },
+  {
+    "id": "ziekenhuis", "naam": "Oasekliniek", "icoon": "🏥", "categorie": "maatschappij", "terrein": ["vlakte", "kust", "bos"],
+    "kosten": { "kapitaal": 140, "bouwertsen": 20 }, "bouwtijd": 10,
+    "stabiliteit": 3, "bevolkingsgroei": 0.0002, "zorg": 1, "onderhoud": 1.5,
+    "beschrijving": "Stabiliteit, bevolkingsgroei en bescherming tijdens hittegolven en uitbraken."
+  },
+  {
+    "id": "politie", "naam": "Corridorwacht", "icoon": "🚓", "categorie": "maatschappij",
+    "kosten": { "kapitaal": 80 }, "bouwtijd": 6,
+    "stabiliteit": 2, "weerbaarheid": 4, "onderhoud": 1,
+    "beschrijving": "Bewaakt pijpleidingen, sluizen en wijken. Remt buitenlandse netwerken."
+  },
+  {
+    "id": "rechtbank", "naam": "Waterraad & rechtspraak", "icoon": "⚖", "categorie": "maatschappij",
+    "kosten": { "kapitaal": 120, "bouwertsen": 10 }, "bouwtijd": 8,
+    "stabiliteit": 2.5, "weerbaarheid": 3, "onderhoud": 1.2,
+    "beschrijving": "Eerlijke waterverdeling en bestuur; dooft geruchten en onrust."
+  },
+  {
+    "id": "omroep", "naam": "Corridor-omroep", "icoon": "📡", "categorie": "maatschappij",
+    "kosten": { "kapitaal": 105, "bouwertsen": 10 }, "bouwtijd": 8,
+    "informatiecontrole": 15, "verbruik": { "zonnestroom": 1 }, "onderhoud": 1,
+    "beschrijving": "Zendt uit over beide oevers van de Spiegelzee. Nodig voor binnen- en buitenlandse media-acties.",
+    "specialisaties": [
+      {
+        "id": "onafhankelijk", "naam": "Vrije kroniek", "icoon": "🔍",
+        "kosten_factor": 1.0, "bouwtijd_factor": 1.0, "effect_bonus": -0.15, "verbruik_factor": 1.0, "onderhoud_factor": 1.05,
+        "land_effecten": { "weerbaarheid": 4, "complot_gevoeligheid": -0.06 },
+        "voordeel": "+4 weerbaarheid en 6% minder vatbaar voor complotten.",
+        "keerzijde": "15% minder informatiecontrole voor eigen propaganda."
+      },
+      {
+        "id": "staatszender", "naam": "Staatszender", "icoon": "📢",
+        "kosten_factor": 1.05, "bouwtijd_factor": 1.0, "effect_bonus": 0.35, "verbruik_factor": 1.25, "onderhoud_factor": 1.2,
+        "land_effecten": { "moraal": 2, "complot_gevoeligheid": 0.08, "stabiliteit": -1 },
+        "voordeel": "+35% informatiecontrole en +2 strijdbereidheid.",
+        "keerzijde": "Wekt argwaan: +8% complotgevoeligheid en −1 stabiliteit."
+      }
+    ]
+  },
+  {
+    "id": "kazerne", "naam": "Woestijnkazerne", "icoon": "⛺", "categorie": "leger", "terrein": ["vlakte", "kust", "bos"],
+    "kosten": { "kapitaal": 100, "bouwertsen": 20 }, "bouwtijd": 8,
+    "onderhoud": 0.8,
+    "beschrijving": "Leidt woestijninfanterie en snelle duinverkenners op."
+  },
+  {
+    "id": "wapenfabriek", "naam": "Pantserwerkplaats", "icoon": "🔧", "categorie": "leger", "terrein": ["vlakte", "kust"],
+    "kosten": { "kapitaal": 200, "bouwertsen": 55 }, "bouwtijd": 14,
+    "verbruik": { "zonnestroom": 3, "bouwertsen": 1 }, "onderhoud": 1.5,
+    "beschrijving": "Bouwt zandpantser en raketartillerie."
+  },
+  {
+    "id": "dronebasis", "naam": "Zonnedronebasis", "icoon": "🛰", "categorie": "leger", "terrein": ["vlakte", "kust"],
+    "kosten": { "kapitaal": 175, "bouwertsen": 20, "zonnetech": 8 }, "bouwtijd": 12,
+    "verbruik": { "zonnestroom": 2 }, "onderhoud": 1.5,
+    "beschrijving": "Zonnedrones: vliegen moeiteloos over duinen en de Spiegelzee."
+  },
+  {
+    "id": "cybercentrum", "naam": "Netwerk- & cybercentrum", "icoon": "🖥", "categorie": "leger", "terrein": ["vlakte", "kust"],
+    "kosten": { "kapitaal": 150, "zonnetech": 6 }, "bouwtijd": 10,
+    "cyberverdediging": 1, "verbruik": { "zonnestroom": 1 }, "onderhoud": 1.2,
+    "beschrijving": "Beschermt zonnevelden, sluizen en ontziltingsnetwerken tegen digitale aanvallen."
+  }
+]

@@ -1,0 +1,95 @@
+[
+  {
+    "id": "waterrantsoen",
+    "naam": "Watertekort bij de oaseputten",
+    "tekst": "Door aanhoudende hitte zakt de waterdruk in de oasewijken. Boeren en bewoners eisen eerlijkere verdeling.",
+    "anker": "oaseput",
+    "pictogram": "aar",
+    "voorwaarde": { "na_dag": 100, "kans_per_dag": 0.0009 },
+    "groei_per_dag": 1.6,
+    "deadline_dagen": 55,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -3, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "De oaseputten draaien op noodrantsoen.", "effect": { "stabiliteit_doel": -4, "productie_factor": 0.95, "duur_dagen": 30 }, "gebouw_uit_dagen": 0 }
+    ],
+    "acties": [
+      { "id": "wateroverleg", "naam": "Waterraad bijeenroepen", "tekst": "Betaalbaar en rustig, kost tien dagen geduld.", "kosten": { "kapitaal": 40 }, "druk": -55, "vertraging_dagen": 10, "effect": {} },
+      { "id": "noodpompen", "naam": "Noodpompen en extra stroom inzetten", "tekst": "Lost de druk meteen op, kost geld en stroom.", "kosten": { "kapitaal": 85, "zonnestroom": 30 }, "druk": -100, "effect": { "stabiliteit": 1 } },
+      { "id": "bewaken", "naam": "Corridorwacht bij de putten", "tekst": "Houdt de distributie open, maar verhardt de sfeer.", "kosten": { "kapitaal": 60 }, "vereist_gebouw": "politie", "druk": -70, "effect": { "stabiliteit": -2 } }
+    ],
+    "uitbarsting": {
+      "tekst": "De ontziltings- en oaseputten vallen een maand stil door protesten en pompschade.",
+      "effect": { "stabiliteit": -5, "oasewater": -40, "productie_factor": 0.94, "duur_dagen": 30 },
+      "gebouw_uit_dagen": 30
+    }
+  },
+  {
+    "id": "zand_collectoren",
+    "naam": "Zandschade in de zonnecollectoren",
+    "tekst": "Fijn woestijnstof blokkeert de spiegels en koelpompen van een thermische centrale. Zonder schoonmaak valt de stroom weg.",
+    "anker": "centrale",
+    "pictogram": "bliksem",
+    "voorwaarde": { "na_dag": 110, "kans_per_dag": 0.0008 },
+    "groei_per_dag": 1.7,
+    "deadline_dagen": 50,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -2.5, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "Wijken kampen met haperende koeling en stroom.", "effect": { "stabiliteit_doel": -4, "productie_factor": 0.95, "duur_dagen": 30 }, "gebouw_uit_dagen": 0 }
+    ],
+    "acties": [
+      { "id": "schoonmaakploeg", "naam": "Onderhoudsploeg sturen", "tekst": "Degelijk herstel in ongeveer tien dagen.", "kosten": { "kapitaal": 45 }, "druk": -55, "vertraging_dagen": 10, "effect": {} },
+      { "id": "nieuwe_spiegels", "naam": "Reservespiegels uit voorraad plaatsen", "tekst": "Snel en blijvend, kost wat bouwertsen.", "kosten": { "kapitaal": 80, "bouwertsen": 15 }, "druk": -100, "effect": {} }
+    ],
+    "uitbarsting": {
+      "tekst": "De thermische zonnecentrale valt een maand uit voor groot herstel.",
+      "effect": { "stabiliteit": -4, "zonnestroom": -45, "productie_factor": 0.93, "duur_dagen": 30 },
+      "gebouw_uit_dagen": 30
+    }
+  },
+  {
+    "id": "sluisstaking",
+    "naam": "Staking bij de kanaalsluizen",
+    "tekst": "Sluismeesters en dokwerkers leggen het werk neer wegens de hitte. Vrachtschepen stapelen zich op langs de Spiegelzee.",
+    "anker": "haven",
+    "pictogram": "golf",
+    "voorwaarde": { "na_dag": 150, "kans_per_dag": 0.0008 },
+    "groei_per_dag": 1.6,
+    "deadline_dagen": 55,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -3, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "Handelsschepen wijken uit naar de overkant van het kanaal.", "effect": { "stabiliteit_doel": -4, "productie_factor": 0.95, "duur_dagen": 30 }, "gebouw_uit_dagen": 0 }
+    ],
+    "acties": [
+      { "id": "sluisoverleg", "naam": "Nachtdiensten en pauzes afspreken", "tekst": "Rustige oplossing, kost tien dagen onderhandelen.", "kosten": { "kapitaal": 40 }, "druk": -50, "vertraging_dagen": 10, "effect": {} },
+      { "id": "hittetoeslag", "naam": "Hittetoeslag en koelinstallaties betalen", "tekst": "Duur, maar de sluizen gaan direct open.", "kosten": { "kapitaal": 115 }, "druk": -100, "effect": { "stabiliteit": 1 } }
+    ],
+    "uitbarsting": {
+      "tekst": "De kanaalhaven ligt een maand stil en de handel krijgt een zware tik.",
+      "effect": { "stabiliteit": -5, "kapitaal": -50, "productie_factor": 0.94, "duur_dagen": 30 },
+      "gebouw_uit_dagen": 30
+    }
+  },
+  {
+    "id": "bazaar_geruchten",
+    "naam": "Geruchten op de oasebazaar",
+    "tekst": "In de hoofdstad doen verhalen de ronde over geheime watercontracten met vreemde blokken. Op het plein groeit de onrust.",
+    "anker": "hoofdstad",
+    "pictogram": "zuil",
+    "voorwaarde": { "na_dag": 180, "kans_per_dag": 0.0007 },
+    "groei_per_dag": 1.6,
+    "deadline_dagen": 55,
+    "trappen": [
+      { "vanaf": 33, "effect": { "stabiliteit_doel": -3, "duur_dagen": 30 } },
+      { "vanaf": 66, "tekst": "Het vertrouwen in het bestuur zakt snel weg.", "effect": { "stabiliteit_doel": -5, "complot": 4, "duur_dagen": 30 } }
+    ],
+    "acties": [
+      { "id": "open_boeken", "naam": "Water- en energiecontracten openbaar maken", "tekst": "Neemt de argwaan rustig weg.", "kosten": { "kapitaal": 45 }, "druk": -55, "vertraging_dagen": 10, "effect": { "complot": -2 } },
+      { "id": "omroep_uitleg", "naam": "Rechtstreekse uitzending op de Corridor-omroep", "tekst": "Snel en overtuigend via je eigen omroep.", "kosten": { "kapitaal": 70 }, "vereist_gebouw": "omroep", "druk": -90, "effect": { "stabiliteit": 1 } },
+      { "id": "plein_ontruimen", "naam": "Corridorwacht laat het plein ontruimen", "tekst": "De rust keert terug, maar de geruchten blijven hangen.", "kosten": { "kapitaal": 60 }, "vereist_gebouw": "politie", "druk": -80, "effect": { "stabiliteit": -2, "complot": 3 } }
+    ],
+    "uitbarsting": {
+      "tekst": "Het wantrouwen slaat over op de hele hoofdstad.",
+      "effect": { "stabiliteit": -6, "complot": 8, "duur_dagen": 30 }
+    }
+  }
+]

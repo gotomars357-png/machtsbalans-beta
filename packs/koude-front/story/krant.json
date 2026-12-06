@@ -161,6 +161,45 @@
         "Een nieuw knooppunt aan de overkant"
       ]
     },
+    "verdrag_gesloten": {
+      "goed": [
+        "Handtekeningen aan het front: {verdrag} met {land}",
+        "{speler} en {land} sluiten {verdrag}",
+        "Diplomatieke opening: {verdrag} tussen {speler} en {land}"
+      ],
+      "slecht": [],
+      "sub": [
+        "Koeriers brengen de verdragsstukken naar beide hoofdsteden",
+        "De voorwaarden liggen vast; het andere kamp kijkt wantrouwig toe",
+        "De radio meldt een voorzichtige dooi langs de grens"
+      ]
+    },
+    "verdrag_breuk": {
+      "goed": [],
+      "slecht": [
+        "Breuk aan het front: {verdrag} met {land} verscheurd",
+        "{verdrag} tussen {speler} en {land} spat uiteen",
+        "Koude klap: einde aan {verdrag} met {land}"
+      ],
+      "sub": [
+        "Ambassades roepen hun gezanten terug voor beraad",
+        "Aan het front kost een gebroken belofte jaren vertrouwen",
+        "De radarstations gaan terug naar verhoogde paraatheid"
+      ]
+    },
+    "doorbraak": {
+      "goed": [
+        "Doorbraak in {speler}: {doorbraak} in bedrijf",
+        "Voorsprong in {jaar}: {speler} rondt {doorbraak} af",
+        "{spelerblok} viert {doorbraak} in {speler}"
+      ],
+      "slecht": [],
+      "sub": [
+        "De planbureaus prijzen het werk van de ingenieurs",
+        "Buitenlandse diensten proberen het geheim te doorgronden",
+        "Elke nieuwe kracht brengt ook een nieuwe kwetsbaarheid"
+      ]
+    },
     "einde_winst": {
       "goed": [
         "{spelerblok} beslist het koude front",

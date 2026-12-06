@@ -1,0 +1,31 @@
+{
+  "id": "woestijn",
+  "naam": "De Zonnecorridor",
+  "versie": "0.1.0",
+  "auteur": "Go To Mars",
+  "licentie": "CC-BY-4.0",
+  "classificatie": "fictief",
+  "engine_min": "0.1.0",
+  "beschrijving": "Zonovergoten woestijn- en oasecorridor langs de Spiegelzee. Zonnestroom is overvloedig en goedkoop, maar oasewater, bouwertsen en vruchtbare kustgrond zijn schaars: wie energie, kanaalhandel en waterzekerheid beheerst, wint.",
+  "tijd": {
+    "startjaar": 2034
+  },
+  "bestanden": {
+    "kaart": "map/kaart.json",
+    "resources": "economy/resources.json",
+    "model": "economy/model.json",
+    "schokken": "economy/schokken.json",
+    "gebouwen": "economy/gebouwen.json",
+    "doorbraken": "economy/doorbraken.json",
+    "landen": "actors/landen.json",
+    "blokken": "actors/blokken.json",
+    "doctrines": "actors/doctrines.json",
+    "verdragen": "diplomatie/verdragen.json",
+    "acties": "actions/acties.json",
+    "verhaal": "story/verhaal.json",
+    "krant": "story/krant.json",
+    "eenheden": "military/eenheden.json",
+    "events": "events/events.json",
+    "brandhaarden": "events/brandhaarden.json"
+  }
+}

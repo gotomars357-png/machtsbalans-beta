@@ -67,8 +67,18 @@ export function krantFoto(state) {
     }
     return { id: b.id, aandeel: b.aandeel, leden: b.leden, tech };
   });
+  const spelerLand = state.landen?.[state.speler];
+  const doorbraken = spelerLand?.doorbraken?.length ? [...spelerLand.doorbraken] : [];
+  const verdragen = [];
+  for (let i = 0; i < (state.verdragen?.length ?? 0); i++) {
+    const v = state.verdragen[i];
+    if (v.a === state.speler || v.b === state.speler) {
+      verdragen.push({ id: v.id, status: v.status, soort: v.soort, partner: v.a === state.speler ? v.b : v.a });
+    }
+  }
   return {
     dag: state.dag, faseIdx: state.faseIdx, aandeel: blok?.aandeel ?? 0, leden, oorlogen, haarden, blokken,
+    doorbraken, verdragen,
     logLen: state.log.length, logLaatste: state.log[state.log.length - 1] ?? null, uitkomst: !!state.uitkomst,
     // C18c Meegroeiend: welke blokken geremd zijn (-1) of steun krijgen (1), en het begin van een wapenrust.
     mg: state.bijsturing ? { gemeld: { ...state.bijsturing.gemeld }, rustVan: state.bijsturing.rust?.van ?? null, rivaal: state.bijsturing.rust?.rivaal ?? null } : null,
@@ -151,6 +161,30 @@ export function krantMomenten(vorige, nu, state, gemeld = new Set()) {
     if (l.tekst.startsWith(LOG_VOORVOEGSELS.verkiezing)) zet('verkiezing', 2, 'goed');
     else if (l.tekst.startsWith(`${LOG_VOORVOEGSELS.hervorming} ${speler.naam}`)) zet('hervorming', 2, 'goed');
     else if (l.tekst.startsWith(LOG_VOORVOEGSELS.kolonie)) zet('kolonie', 2, 'goed');
+  }
+  // C22: nieuwe landelijke doorbraken van de speler en gesloten of gebroken verdragen.
+  const vorigeDb = vorige.doorbraken ?? [];
+  for (let i = 0; i < (nu.doorbraken?.length ?? 0); i++) {
+    const id = nu.doorbraken[i];
+    if (vorigeDb.includes(id)) continue;
+    zet('doorbraak', 3, 'goed', { doorbraak: P.doorbraakIndex?.[id]?.naam ?? id });
+  }
+  if (nu.verdragen?.length) {
+    const vorigVerdrag = {};
+    const vLijst = vorige.verdragen ?? [];
+    for (let i = 0; i < vLijst.length; i++) vorigVerdrag[vLijst[i].id] = vLijst[i].status;
+    for (let i = 0; i < nu.verdragen.length; i++) {
+      const v = nu.verdragen[i];
+      const oud = vorigVerdrag[v.id];
+      if (v.status === oud) continue;
+      const verdragNaam = P.verdragIndex?.[v.soort]?.naam ?? v.soort;
+      const partnerNaam = state.landen?.[v.partner]?.naam ?? '';
+      if (v.status === 'actief' && oud !== 'actief') {
+        zet('verdrag_gesloten', 2, 'goed', { verdrag: verdragNaam, land: partnerNaam });
+      } else if ((v.status === 'geschonden' || v.status === 'opgezegd') && oud === 'actief') {
+        zet('verdrag_breuk', 3, 'slecht', { verdrag: verdragNaam, land: partnerNaam });
+      }
+    }
   }
   if (nu.uitkomst && !vorige.uitkomst) zet(state.uitkomst?.spelerWint ? 'einde_winst' : 'einde_verlies', 4, state.uitkomst?.spelerWint ? 'goed' : 'slecht');
   return uit;

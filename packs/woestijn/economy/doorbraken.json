@@ -1,0 +1,67 @@
+[
+  {
+    "id": "slim_stroomnet",
+    "naam": "Zonne-supernet & zoutopslag",
+    "icoon": "☀",
+    "pijler": "Economie",
+    "dagen": 25,
+    "vanaf_dag": 30,
+    "kosten": { "kapitaal": 215, "bouwertsen": 32 },
+    "kort": "18% minder stroomverlies en +5% productiviteit langs de corridor.",
+    "voordeel": "18% minder energieverbruik van je economie en +5% productiviteit dankzij nachtelijke zoutopslag.",
+    "keerzijde": "Volledig digitaal gekoppeld stroomnet: +25% gevoeliger voor cyberaanvallen (bouw een cybercentrum als tegenzet).",
+    "effecten": { "energie_korting": 0.18, "productiviteit": 0.05, "cyber_kwetsbaarheid": 0.25 }
+  },
+  {
+    "id": "satelliet_tv",
+    "naam": "Woestijn-satellietnet",
+    "icoon": "🛰",
+    "pijler": "Media & invloed",
+    "dagen": 30,
+    "vereist_gebouw": "omroep",
+    "kosten": { "kapitaal": 255, "zonnetech": 8 },
+    "kort": "Buitenlandse media-acties in oase- en kuststaten zijn 30% sterker.",
+    "voordeel": "+10 informatiecontrole en +30% sterkere media-invloed en nepnieuws bij andere landen.",
+    "keerzijde": "Centrale berichtgeving wekt argwaan thuis: +12% gevoeliger voor complotten.",
+    "effecten": { "informatiecontrole": 10, "media_kracht": 0.3, "complot_gevoeligheid": 0.12 }
+  },
+  {
+    "id": "slimme_havens",
+    "naam": "Geautomatiseerde kanaalsluizen",
+    "icoon": "⚓",
+    "pijler": "Handel & bouw",
+    "dagen": 30,
+    "vanaf_dag": 60,
+    "kosten": { "kapitaal": 275, "bouwertsen": 38, "zonnetech": 6 },
+    "kort": "+24% kanaalhandel en 10% goedkoper bouwen.",
+    "voordeel": "+24% inkomsten uit kanaal- en corridorhandel en 10% korting op bouwen en verbouwen.",
+    "keerzijde": "Open doorvoerland: leger 6% duurder en +8% vatbaarder voor geruchten langs de kades.",
+    "effecten": { "handel_bonus": 0.24, "bouw_korting": 0.1, "leger_korting": -0.06, "complot_gevoeligheid": 0.08 }
+  },
+  {
+    "id": "deepfake_filter",
+    "naam": "Zandstorm- & cyberfilter",
+    "icoon": "🛡",
+    "pijler": "Weerbaarheid",
+    "dagen": 28,
+    "vanaf_dag": 60,
+    "kosten": { "kapitaal": 250, "zonnetech": 10 },
+    "kort": "Sterke digitale en maatschappelijke afweer tegen nepnieuws en cyber.",
+    "voordeel": "+8 weerbaarheid, +1,5 cyberverdediging en 20% minder vatbaar voor complotten.",
+    "keerzijde": "Strenge netwerkcontrole remt de open markt: −2% productiviteit en −5% handel.",
+    "effecten": { "weerbaarheid": 8, "cyberverdediging": 1.5, "complot_gevoeligheid": -0.2, "productiviteit": -0.02, "handel_bonus": -0.05 }
+  },
+  {
+    "id": "luchtafweer",
+    "naam": "Laser- & zoneluchtafweer",
+    "icoon": "🎯",
+    "pijler": "Leger & afschrikking",
+    "dagen": 32,
+    "vanaf_dag": 90,
+    "kosten": { "kapitaal": 295, "bouwertsen": 42, "zonnetech": 8 },
+    "kort": "Zonne-aangedreven luchtafweer: drones doen 35% minder schade; leger goedkoper.",
+    "voordeel": "Vijandelijke drones doen 35% minder schade, +6 strijdbereidheid en 12% goedkoper leger.",
+    "keerzijde": "Militaire nadruk schrikt kanaalhandel af en drukt het vertrouwen: −2,5 stabiliteit en −6% handel.",
+    "effecten": { "luchtafweer": 0.35, "moraal": 6, "leger_korting": 0.12, "stabiliteit": -2.5, "handel_bonus": -0.06 }
+  }
+]

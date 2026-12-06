@@ -1,0 +1,57 @@
+[
+  {
+    "id": "heliora", "naam": "Heliora", "blok": "zonneverbond", "kern": true, "speelbaar": true,
+    "persoonlijkheid": "voorzichtig", "regime": "democratie", "leider": "Raadsvrouw Nira Solen", "bevolking": 52,
+    "start": { "kapitaal": 345, "gebouwen": { "centrale": 2, "zonneveld": 1, "oaseput": 2, "mijn": 2, "industrie": 2 } },
+    "beschrijving": "Open zonne-republiek aan de noordwestoever met goedkope energie en sterke onderzoekers."
+  },
+  {
+    "id": "karvash", "naam": "Karvash", "blok": "duinpact", "kern": true, "speelbaar": true,
+    "persoonlijkheid": "agressief", "regime": "militair", "leider": "Maarschalk Torin Vek", "bevolking": 56,
+    "start": { "kapitaal": 340, "gebouwen": { "centrale": 3, "oaseput": 2, "mijn": 3, "industrie": 2 } },
+    "beschrijving": "Rotsvast woestijnbolwerk in het noordoosten, rijk aan erts en snelle duinbrigades."
+  },
+  {
+    "id": "sluisstad", "naam": "Sluisstad", "blok": "kanaalgilde", "kern": true, "speelbaar": true,
+    "persoonlijkheid": "opportunistisch", "regime": "monarchie", "leider": "Kanselier Orven Dal", "bevolking": 54,
+    "start": { "kapitaal": 440, "gebouwen": { "centrale": 2, "oaseput": 2, "mijn": 2, "industrie": 2, "opslag": 1 } },
+    "beschrijving": "Kanaalvorstendom aan de Zuidergolf met rijk handelskapitaal, klaar voor vroege kanaalhavens en doorvoer."
+  },
+  {
+    "id": "veldra", "naam": "Oase Veldra",
+    "persoonlijkheid": "voorzichtig", "regime": "democratie", "leider": "Burgemeester Tila", "bevolking": 34,
+    "beschrijving": "Vruchtbare noordelijke oase aan de Noorderengte, begeerd om haar zoetwaterbronnen."
+  },
+  {
+    "id": "goudduin", "naam": "Goudduin",
+    "persoonlijkheid": "opportunistisch", "regime": "eenpartijstaat", "leider": "Regent Mavo", "bevolking": 35,
+    "beschrijving": "Uitgestrekte zonnevlakte en karavaanknooppunt langs de westelijke hoogvlakte."
+  },
+  {
+    "id": "spiegelbaai", "naam": "Spiegelbaai",
+    "persoonlijkheid": "opportunistisch", "regime": "theocratie", "leider": "Gildemeester Yara", "bevolking": 36,
+    "start": { "gebouwen": { "centrale": 2, "oaseput": 2, "mijn": 2, "industrie": 2, "opslag": 1 } },
+    "beschrijving": "Drukke overslagbaai halverwege de Spiegelzee, schakel tussen beide oevers."
+  },
+  {
+    "id": "palmdelta", "naam": "Palmdelta",
+    "persoonlijkheid": "voorzichtig", "regime": "monarchie", "leider": "Voorzitter Keno", "bevolking": 36,
+    "beschrijving": "Waterrijke zuidwestelijke kustdelta met dichte palmgaarden en landbouw."
+  },
+  {
+    "id": "zoutpoort", "naam": "Zoutpoort",
+    "persoonlijkheid": "opportunistisch", "regime": "monarchie", "leider": "Vorstin Sela", "bevolking": 38,
+    "start": { "gebouwen": { "centrale": 2, "oaseput": 2, "mijn": 2, "industrie": 2, "opslag": 1 } },
+    "beschrijving": "Centrale tol- en zoutstaat op de oostoever waar elke kanaalroute langskomt."
+  },
+  {
+    "id": "koperkam", "naam": "Koperkam",
+    "persoonlijkheid": "agressief", "regime": "militair", "leider": "Directeur Boren", "bevolking": 38,
+    "beschrijving": "Ertsrijke bergrug in het oosten met zware mijnen en taaie bergtroepen."
+  },
+  {
+    "id": "steenrand", "naam": "Steenrand",
+    "persoonlijkheid": "isolationistisch", "regime": "militair", "leider": "Hooghoeder Ramil", "bevolking": 34,
+    "beschrijving": "Oude rotsvesting in het zuidoosten die haar waterbronnen en grenzen streng bewaakt."
+  }
+]

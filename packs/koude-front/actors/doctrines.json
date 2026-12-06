@@ -1,0 +1,50 @@
+[
+  {
+    "id": "staalbaron",
+    "naam": "De Planbouwer",
+    "tekst": "Vijfjarenplannen en zware ovens: bouwen 9% goedkoper en +3% productiviteit. De hoge norm drukt op de straat: stabiliteit −2.",
+    "effecten": { "bouw_korting": 0.09, "productiviteit": 0.03, "stabiliteit": -2 },
+    "ontgrendel": { "start": true },
+    "embleem": "kraan"
+  },
+  {
+    "id": "diplomaat",
+    "naam": "De Ontspanner",
+    "tekst": "Open kanalen langs het front: +10% handel en +2 stabiliteit. Wie inzet op akkoorden, betaalt meer in de kazerne: leger 8% duurder.",
+    "effecten": { "handel_bonus": 0.10, "stabiliteit": 2, "leger_korting": -0.08 },
+    "ontgrendel": { "start": true },
+    "embleem": "schip"
+  },
+  {
+    "id": "zenderchef",
+    "naam": "De Zenderchef",
+    "tekst": "Kortegolf en staatsradio bereiken elk plein: informatiecontrole +5 en +3 strijdbereidheid. Censuur voedt gefluister: 22% vatbaarder voor complotten.",
+    "effecten": { "informatiecontrole": 5, "moraal": 3, "complot_gevoeligheid": 0.22 },
+    "ontgrendel": { "orders": { "type": "media", "minimaal": 12 } },
+    "embleem": "mast"
+  },
+  {
+    "id": "spionnenmeester",
+    "naam": "De Contraintelligentiechef",
+    "tekst": "Dubbelagenten en dichte archieven: +4 weerbaarheid en 14% minder vatbaar voor complotten. Achterdocht schaadt de openheid: −6% handel en −3 strijdbereidheid.",
+    "effecten": { "weerbaarheid": 4, "complot_gevoeligheid": -0.14, "handel_bonus": -0.06, "moraal": -3 },
+    "ontgrendel": { "winst_zonder_oorlog": true },
+    "embleem": "sleutel"
+  },
+  {
+    "id": "ijzeren_maarschalk",
+    "naam": "De Frontmaarschalk",
+    "tekst": "Alles voor de pantserdivisies: leger 12% goedkoper en 15% minder snel oorlogsmoe. Rantsoenen drukken op het thuisfront: stabiliteit −3 en −5% handel.",
+    "effecten": { "leger_korting": 0.12, "oorlog_moeheid": -0.15, "stabiliteit": -3, "handel_bonus": -0.05 },
+    "ontgrendel": { "potjes": 3 },
+    "embleem": "schild"
+  },
+  {
+    "id": "raketpionier",
+    "naam": "De Ruimtevaartpionier",
+    "tekst": "Elke ingenieur werkt aan raketten en rekenkracht: snellere technologie. Prestigeprojecten vragen offers: bouwen 5% duurder en 10% vatbaarder voor complotten.",
+    "effecten": { "tech_groei": 0.000012, "bouw_korting": -0.05, "complot_gevoeligheid": 0.10 },
+    "ontgrendel": { "winst_route": "tech_factor" },
+    "embleem": "kolf"
+  }
+]

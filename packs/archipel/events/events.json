@@ -129,5 +129,49 @@
         "effect": { "stabiliteit": 1 }
       }
     ]
+  },
+  {
+    "id": "zeekabel_breuk",
+    "titel": "Anker scheurt zeekabel open",
+    "afkoeling": 520,
+    "tekst": "Een sleepanker van een onbekend vrachtschip trekt een onderzeese stroom- en datakabel tussen je havens stuk. De verdenking valt op een rivaliserend blok.",
+    "voorwaarde": { "na_dag": 305, "kans_per_dag": 0.0018 },
+    "keuzes": [
+      {
+        "tekst": "Stroom tijdelijk omleiden via eigen getijdencentrales",
+        "effect": { "productie_factor": 0.96, "duur_dagen": 20, "stabiliteit": 1 }
+      },
+      {
+        "tekst": "Direct duikploeg en nieuw erts inzetten voor volledig herstel",
+        "effect": { "erts": -25, "kapitaal": -45, "stabiliteit": 3 },
+        "vereist": { "erts": 25, "kapitaal": 45 }
+      },
+      {
+        "tekst": "Openbaar onderzoek starten en verdragsdruk opvoeren",
+        "effect": { "loyaliteit_zwevend": 3, "spanning": 4, "complot": -2 }
+      }
+    ]
+  },
+  {
+    "id": "eiland_charter",
+    "titel": "Buiteneilanden vragen eigen havencharter",
+    "eenmalig": true,
+    "tekst": "Havenmeesters en kolonisten op je buitenposten vragen om een eigen charter met lokale zeggenschap over doorvoer en onderzoek.",
+    "voorwaarde": { "na_dag": 320, "kans_per_dag": 0.0022 },
+    "keuzes": [
+      {
+        "tekst": "Gezamenlijke maritieme onderzoeksraad instellen",
+        "effect": { "navigatie": 8, "stabiliteit": 2 }
+      },
+      {
+        "tekst": "Ruim havencharter en handelsautonomie verlenen",
+        "effect": { "kapitaal": -65, "stabiliteit": 4, "loyaliteit_zwevend": 4 },
+        "vereist": { "kapitaal": 65 }
+      },
+      {
+        "tekst": "Centraal vlootbestuur en strakke regie handhaven",
+        "effect": { "moraal": 5, "stabiliteit": -3, "spanning": 3, "duur_dagen": 40 }
+      }
+    ]
   }
 ]

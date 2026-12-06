@@ -166,6 +166,45 @@
         "Het centrum werkt als nieuw knooppunt"
       ]
     },
+    "verdrag_gesloten": {
+      "goed": [
+        "{speler} en {land} tekenen {verdrag}",
+        "Nieuw akkoord aan de Drie Zeeën: {verdrag} met {land}",
+        "Handtekeningen gezet onder {verdrag} met {land}"
+      ],
+      "slecht": [],
+      "sub": [
+        "Beide hoofdsteden spreken van een stevig fundament",
+        "De voorwaarden zijn scherp: wie breekt, verliest gezicht",
+        "Handelaars en schepen rekenen direct op rustiger vaarwater"
+      ]
+    },
+    "verdrag_breuk": {
+      "goed": [],
+      "slecht": [
+        "Verdragsbreuk: {verdrag} met {land} geklapt",
+        "{verdrag} tussen {speler} en {land} valt uit elkaar",
+        "Vertrouwen weg: einde aan {verdrag} met {land}"
+      ],
+      "sub": [
+        "Gezanten verlaten de zaal zonder slotverklaring",
+        "Zwevende staten wegen opnieuw wie zijn woord houdt",
+        "Beurzen en havens reageren nerveus op de breuk"
+      ]
+    },
+    "doorbraak": {
+      "goed": [
+        "Doorbraak voor {speler}: {doorbraak} is een feit",
+        "{speler} pakt voorsprong met {doorbraak}",
+        "Mijlpaal in {jaar}: {doorbraak} voltooid in {speler}"
+      ],
+      "slecht": [],
+      "sub": [
+        "Onderzoekers en ministeries spreken van een grote sprong",
+        "Andere blokken zoeken direct naar een antwoord",
+        "De nieuwe kracht vraagt scherp oog voor de keerzijde"
+      ]
+    },
     "einde_winst": {
       "goed": [
         "{spelerblok} wint de strijd om de Drie Zeeën",

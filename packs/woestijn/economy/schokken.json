@@ -1,0 +1,48 @@
+[
+  {
+    "id": "grote_zandstorm",
+    "naam": "Grote Zandstorm over de Corridor",
+    "na_dag": 170,
+    "kans_per_dag": 0.0018,
+    "duur": 35,
+    "tekst": "Dichte stofwolken bedekken dagenlang de spiegels en akkers. Thermische centrales met opslag draaien door.",
+    "effect": {
+      "productie": { "zonnestroom": 0.72, "bouwertsen": 0.85 },
+      "uitgezonderd": ["centrale"]
+    }
+  },
+  {
+    "id": "langdurige_droogte",
+    "naam": "Langdurige droogte in de oases",
+    "na_dag": 280,
+    "kans_per_dag": 0.0014,
+    "duur": 45,
+    "tekst": "Grondwaterpeilen zakken in alle oasestaten. Wie te weinig waterbuffers of ontzilting heeft, voelt de pijn direct.",
+    "effect": {
+      "productie": { "oasewater": 0.7 }
+    }
+  },
+  {
+    "id": "zonnepiek",
+    "naam": "Zonnepiek & hittegolf",
+    "na_dag": 220,
+    "kans_per_dag": 0.0014,
+    "duur": 35,
+    "tekst": "Extreme zonnestraling stuwt de stroomopbrengst omhoog, maar de hitte vertraagt zware arbeid en vraagt extra water.",
+    "effect": {
+      "productie": { "zonnestroom": 1.25, "oasewater": 0.85 },
+      "productie_factor": 0.93
+    }
+  },
+  {
+    "id": "kanaalopstopping",
+    "naam": "Kanaalopstopping bij de Noorderengte",
+    "na_dag": 360,
+    "kans_per_dag": 0.0014,
+    "duur": 40,
+    "tekst": "Een dwarsliggend vrachtschip blokkeert de sluizen. Handelsinkomsten en doorvoer langs de Spiegelzee zakken in.",
+    "effect": {
+      "inkomen_factor": 0.8
+    }
+  }
+]

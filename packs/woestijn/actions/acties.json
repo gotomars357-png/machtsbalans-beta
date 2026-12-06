@@ -1,0 +1,22 @@
+{
+  "overname": [
+    {
+      "id": "aansluiting",
+      "naam": "Vreedzame aansluiting",
+      "type": "aansluiting",
+      "kosten": { "@geld": 190 },
+      "afkoeling": 90,
+      "vereist": { "loyaliteit": 52, "media": 22, "moraal_max": 52 },
+      "beschrijving": "Win zonder oorlog: trek een oase- of kuststaat over de streep via energiehandel, media en lage strijdwil."
+    },
+    {
+      "id": "ultimatum",
+      "naam": "Ultimatum stellen",
+      "type": "ultimatum",
+      "kosten": { "@geld": 100 },
+      "afkoeling": 120,
+      "vereist": { "overmacht": 2.0, "moraal_max": 52 },
+      "beschrijving": "Duidelijke overmacht aan de grens tegen een staat die niet meer wil vechten."
+    }
+  ]
+}

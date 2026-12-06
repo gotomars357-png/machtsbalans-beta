@@ -1,0 +1,95 @@
+{
+  "naam": "De Oase Kroniek",
+  "koppen": {
+    "start": {
+      "goed": ["Nieuwe koers in {speler}: de zon staat hoog", "{spelerblok} kijkt uit over de Spiegelzee"],
+      "slecht": [],
+      "sub": ["Oasewater en bouwertsen zijn schaars langs de corridor", "De zeven oasestaten wachten de eerste energieplannen af", "{rivaal} van {rivaalland} loert op de kanaalsluizen"]
+    },
+    "aansluiting": {
+      "goed": ["{land} sluit zich aan bij {spelerblok}", "Nieuwe oase in {spelerblok}: {land} tekent mee"],
+      "slecht": [],
+      "sub": ["Stroom- en waterleidingen worden direct gekoppeld", "De andere blokken langs de Spiegelzee reageren koel"]
+    },
+    "afvallig": {
+      "goed": [],
+      "slecht": ["{land} keert {spelerblok} de rug toe", "Breuk in de corridor: {land} verlaat {spelerblok}"],
+      "sub": ["Handelaren vrezen hogere sluistollen", "Diplomaten in {speler} spreken van een zware tegenslag"]
+    },
+    "aandeel": {
+      "goed": ["{spelerblok} levert nu {aandeel} van de corridorproductie", "Zonnevelden van {spelerblok} op volle kracht ({aandeel})"],
+      "slecht": [],
+      "sub": ["Vrachtschepen en karavanen rijden af en aan", "Rivaliserende blokken voelen de druk stijgen"]
+    },
+    "bijna": {
+      "goed": ["Heerschappij over de corridor binnen bereik voor {spelerblok}", "Nog even en {spelerblok} bepaalt de koers langs de Spiegelzee"],
+      "slecht": ["{blok} nadert het overwicht in De Zonnecorridor", "Zorgen in {speler}: {blok} staat op winst"],
+      "sub": ["De komende maanden rond het kanaal zijn beslissend", "Elke oase en elk verdrag telt nu dubbel"]
+    },
+    "fase": {
+      "goed": ["Nieuw tijdperk in De Zonnecorridor: {fase}", "De wind draait over de duinen: fase {fase}"],
+      "slecht": [],
+      "sub": ["Nieuwe techniek, sluizen en eenheden komen vrij", "Alle drie de blokken verleggen hun strategie"]
+    },
+    "oorlog": {
+      "goed": [],
+      "slecht": ["Woestijnalarm: {speler} in oorlog", "Oorlog langs de Spiegelzee voor {spelerblok}"],
+      "sub": ["Duinverkenners en fregatten trekken uit", "De kanaalhandel en energie-export komen stil te liggen"]
+    },
+    "vrede": {
+      "goed": ["Vrede keert terug in De Zonnecorridor", "Vredesakkoord getekend: sluizen weer open"],
+      "slecht": [],
+      "sub": ["Koopvaarders varen opnieuw door de Noorderengte", "De wederopbouw van oases en leidingen begint"]
+    },
+    "haard_opgelost": {
+      "goed": ["Rust terug in de oase: {haard} opgelost", "Bestuur van {speler} grijpt op tijd in"],
+      "slecht": [],
+      "sub": ["Pompen, spiegels en sluizen draaien weer op schema", "Bewoners in de corridor halen opgelucht adem"]
+    },
+    "haard_uitgebarsten": {
+      "goed": [],
+      "slecht": ["Crisis loopt uit de hand: {haard} in {speler}", "Te laat: onrust legt de corridor stil"],
+      "sub": ["Handelsschepen mijden de sluizen van {speler}", "Herstel kost weken en vertrouwen"]
+    },
+    "verkiezing": {
+      "goed": ["Verkiezingen gewonnen: nieuw mandaat in {speler}", "Kiezers steunen de energiekoers van {speler}"],
+      "slecht": [],
+      "sub": ["De opkomst in de oasewijken was hoog", "De oppositie belooft scherp toezicht op waterbeheer"]
+    },
+    "hervorming": {
+      "goed": ["Staatshervorming: {speler} kiest een nieuwe koers", "Nieuwe bestuursvorm voor {speler}"],
+      "slecht": [],
+      "sub": ["Niet elke oasestad is blij met de ommezwaai", "Kanaalpartners vragen om duidelijke afspraken"]
+    },
+    "kolonie": {
+      "goed": ["Nieuwe oase-kolonie: {speler} vestigt zich in de Spiegelzee", "Kolonisten uit {speler} bouwen eerste steiger"],
+      "slecht": [],
+      "sub": ["Het eiland biedt schaarse ruimte voor mijnen en zon", "Een nieuwe voorpost versterkt de greep op het kanaal"]
+    },
+    "te_machtig": {
+      "goed": ["De oasestaten vinden {blok} te machtig worden", "Wantrouwen tegen {blok} groeit langs de Spiegelzee"],
+      "slecht": [],
+      "sub": ["Kleine kuststaten zoeken een tegenwicht", "Wie te snel groeit, verliest vanzelf steun"]
+    },
+    "nerveus": {
+      "goed": [],
+      "slecht": ["De oasestaten houden afstand van {spelerblok}", "Buren langs het kanaal worden nerveus van {spelerblok}"],
+      "sub": ["Te veel overwicht wekt argwaan bij de zwevende staten", "Overtuigen vraagt nu meer geduld en diplomatie"]
+    },
+    "wapenrust": {
+      "goed": ["{blok} houdt zich even koest langs de grens", "Adempauze in de corridor voor {speler}"],
+      "slecht": [],
+      "sub": ["Tijd om waterbuffers en leidingen te herstellen", "De stilte in de woestijn duurt niet eeuwig"]
+    },
+    "einde_winst": {
+      "goed": ["{spelerblok} wint de strijd om De Zonnecorridor", "Historische zege voor {speler} langs de Spiegelzee"],
+      "slecht": [],
+      "sub": ["In alle oases en sluishavens wordt gefeest", "Een nieuw energietijdperk breekt aan"]
+    },
+    "einde_verlies": {
+      "goed": [],
+      "slecht": ["De zon gaat onder voor {speler}", "{spelerblok} verliest de strijd om De Zonnecorridor"],
+      "sub": ["De lessen van de corridor worden vastgelegd", "Een volgende generatie bouwers staat klaar"]
+    }
+  }
+}

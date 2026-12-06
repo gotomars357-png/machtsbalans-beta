@@ -1,0 +1,10 @@
+{
+  "_toelichting": "In De Zonnecorridor is zonnestroom ruim beschikbaar, terwijl water en bouwertsen spanning geven. Kanaalhandel en vroege oase-kolonies spelen een grote rol.",
+  "energie_per_productie": 0.065,
+  "voedsel_per_inwoner": 0.16,
+  "ai_kolonie_start": 280,
+  "ai_max_kolonies": 2,
+  "ai_oorlog_kans": 0.03,
+  "kolonie_groei": 18,
+  "blok_handelsbonus": 0.015
+}

@@ -1,0 +1,56 @@
+{
+  "fasen": [
+    {
+      "id": "opbouwen",
+      "naam": "Zonne-opbouw",
+      "dag": 0,
+      "ontgrendelt": [
+        "zonnestroom", "bouwertsen", "oasewater", "kapitaal",
+        "centrale", "zonneveld", "mijn", "oasebos", "oaseput", "industrie", "haven", "kolonistenschip", "opslag", "woonwijk"
+      ],
+      "tekst": "Bouw je zonne-economie op, bewaak je oasewater en stuur een kolonistenschip naar de onbewoonde oases in de Spiegelzee."
+    },
+    {
+      "id": "versnellen",
+      "naam": "Kanaal & oases",
+      "dag": 110,
+      "ontgrendelt": [
+        "zonnetech", "stabiliteit", "optiekfabriek",
+        "school", "ziekenhuis", "politie", "rechtbank", "omroep", "media",
+        "leger", "kazerne", "infanterie", "duinverkenner", "fregat"
+      ],
+      "tekst": "Kanaalhavens, zonnetech, omroepen en snelle duinverkenners komen vrij. Koloniseer de onbewoonde oases in de Spiegelzee."
+    },
+    {
+      "id": "invloed",
+      "naam": "Corridorstrijd",
+      "dag": 260,
+      "ontgrendelt": [
+        "invloed", "blokken", "commandanten", "netwerken", "universiteit",
+        "wapenfabriek", "dronebasis", "cybercentrum", "pantser", "artillerie", "drone"
+      ],
+      "tekst": "Trek de zeven zwevende oase- en kuststaten over met energiehandel, verdragen, media of netwerken."
+    },
+    {
+      "id": "beslissen",
+      "naam": "Machtsbalans",
+      "dag": 480,
+      "ontgrendelt": ["escalatie"],
+      "tekst": "De escalatieladder is open: kanaaldruk, cyberaanvallen, ultimatums en woestijnoorlog beslissen over De Zonnecorridor."
+    }
+  ],
+  "doelen": [
+    { "id": "zonneveld2", "tekst": "Bouw een tweede Zonneveld op de vlakte", "voorwaarde": { "gebouw": "zonneveld", "minimaal": 2 } },
+    { "id": "oase3", "tekst": "Breid uit naar drie keer Oase & ontzilting", "voorwaarde": { "gebouw": "oaseput", "minimaal": 3 } },
+    { "id": "haven1", "tekst": "Bouw een Kanaalhaven aan de Spiegelzee", "voorwaarde": { "gebouw": "haven", "minimaal": 1 } },
+    { "id": "optiek1", "tekst": "Bouw je eerste Zonnetech-fabriek", "voorwaarde": { "gebouw": "optiekfabriek", "minimaal": 1 } },
+    { "id": "verdubbel", "tekst": "Verdubbel je corridorproductie", "voorwaarde": { "productie_x": 2 } },
+    { "id": "blok4", "tekst": "Breng je blok op vier landen", "voorwaarde": { "aantal_landen": 4 } }
+  ],
+  "overwinning": [
+    { "type": "aandeel_productie", "naam": "Energiereus van de Corridor", "drempel": 0.57, "duur_dagen": 45, "min_dag": 700 },
+    { "type": "aantal_landen", "naam": "Oaseverbond", "drempel": 6, "min_dag": 780 },
+    { "type": "tech_factor", "naam": "Zonnevoorsprong", "drempel": 2.55, "min_dag": 660 }
+  ],
+  "dag_limiet": 2400
+}

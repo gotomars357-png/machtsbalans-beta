@@ -1,0 +1,156 @@
+[
+  {
+    "id": "kanaaltol_geschil",
+    "titel": "Tolgeschil bij de Noorderengte",
+    "eenmalig": true,
+    "tekst": "Een rivaliserend blok heft plotseling een forse energietol op vrachtschepen door de Noorderengte. Handelaren langs de Spiegelzee slaan alarm.",
+    "voorwaarde": { "na_dag": 140, "kans_per_dag": 0.003 },
+    "keuzes": [
+      {
+        "tekst": "Stuur kanaalpatrouilles mee met je konvooien",
+        "effect": { "spanning": 4, "moraal": 5, "duur_dagen": 40 },
+        "vervolg": { "event": "sluizen_blokkade", "na_dagen": 20 }
+      },
+      {
+        "tekst": "Compenseer je handelaren tijdelijk uit de schatkist",
+        "effect": { "kapitaal": -60, "spanning": -4, "loyaliteit_zwevend": 2 },
+        "vereist": { "kapitaal": 60 }
+      },
+      {
+        "tekst": "Verleg transport tijdelijk over landkaravanen",
+        "effect": { "productie_factor": 0.94, "duur_dagen": 35, "stabiliteit": 1 }
+      }
+    ]
+  },
+  {
+    "id": "sluizen_blokkade",
+    "titel": "Blokkade bij de Sluizen",
+    "alleen_als_vervolg": true,
+    "tekst": "Je geëscorteerde konvooi ligt stil voor gesloten sluisdeuren in de Noorderengte. Beide oevers kijken ademloos toe.",
+    "keuzes": [
+      {
+        "tekst": "Vrije doorvaart afdwingen met stevige houding",
+        "effect": { "moraal": 6, "loyaliteit_zwevend": 3, "spanning": 5, "duur_dagen": 40 }
+      },
+      {
+        "tekst": "Ter plekke een nieuw kanaaltarief uitonderhandelen",
+        "effect": { "spanning": -8, "kapitaal": -35, "stabiliteit": 2 },
+        "vereist": { "kapitaal": 35 }
+      },
+      {
+        "tekst": "Terugkeren om geen schot te riskeren",
+        "effect": { "spanning": -6, "moraal": -4, "duur_dagen": 30 }
+      }
+    ]
+  },
+  {
+    "id": "waterbron_grens",
+    "titel": "Diepe waterbron onder de grens",
+    "afkoeling": 450,
+    "tekst": "Hydrologen ontdekken een rijke ondergrondse waterlaag precies onder de grens met een zwevende oasestaat.",
+    "voorwaarde": { "na_dag": 110, "kans_per_dag": 0.0025 },
+    "keuzes": [
+      {
+        "tekst": "Snel zelf oppompen voor je eigen oases",
+        "effect": { "oasewater": 75, "loyaliteit_zwevend": -3, "spanning": 3 }
+      },
+      {
+        "tekst": "Gezamenlijke waterraad oprichten met de buren",
+        "effect": { "oasewater": 35, "loyaliteit_zwevend": 4, "stabiliteit": 2 }
+      },
+      {
+        "tekst": "Onderzoeksteam inzetten voor duurzame winning",
+        "effect": { "zonnetech": 8, "stabiliteit": 2 }
+      }
+    ]
+  },
+  {
+    "id": "ertsader_rotskam",
+    "titel": "Zeldzame ertsader in de rotskam",
+    "afkoeling": 460,
+    "tekst": "Mijnbouwers stuiten op een rijke ader aan bouwertsen en spiegelsilicium, maar de winning vreet kostbaar oasewater.",
+    "voorwaarde": { "na_dag": 150, "kans_per_dag": 0.0024 },
+    "keuzes": [
+      {
+        "tekst": "Direct winnen voor snelle bouwvoorraad",
+        "effect": { "bouwertsen": 70, "oasewater": -25, "stabiliteit": -2 },
+        "vereist": { "oasewater": 25 }
+      },
+      {
+        "tekst": "Verwerken tot hoogwaardige zonne-optiek",
+        "effect": { "zonnetech": 10, "kapitaal": -40 },
+        "vereist": { "kapitaal": 40 }
+      },
+      {
+        "tekst": "Waterbron ontzien en kleinschalig delven",
+        "effect": { "bouwertsen": 25, "stabiliteit": 2 }
+      }
+    ]
+  },
+  {
+    "id": "ontziltingslek",
+    "titel": "Pijpleidingbreuk bij de kustontzilting",
+    "afkoeling": 480,
+    "tekst": "Een hoofdleiding naar het binnenland scheurt open in de hitte. De oasewijken dreigen dagen zonder vers water te zitten.",
+    "voorwaarde": { "na_dag": 180, "kans_per_dag": 0.002 },
+    "keuzes": [
+      {
+        "tekst": "Noodploegen en reservemateriaal direct inzetten",
+        "effect": { "bouwertsen": -30, "kapitaal": -45, "stabiliteit": 3 },
+        "vereist": { "bouwertsen": 30, "kapitaal": 45 }
+      },
+      {
+        "tekst": "Tijdelijk waterrantsoen instellen tijdens herstel",
+        "effect": { "productie_factor": 0.93, "duur_dagen": 25, "stabiliteit": -1 }
+      },
+      {
+        "tekst": "Noodvoorraad aanspreken zonder dure reparatie",
+        "effect": { "oasewater": -40, "stabiliteit": -3 }
+      }
+    ]
+  },
+  {
+    "id": "zonne_top",
+    "titel": "De Grote Zonnetop van de Corridor",
+    "eenmalig": true,
+    "tekst": "Alle oasestaten komen bijeen op een internationale energietop langs de Spiegelzee. De pers van beide oevers zit op de eerste rij.",
+    "voorwaarde": { "na_dag": 250, "kans_per_dag": 0.0026 },
+    "keuzes": [
+      {
+        "tekst": "Groots sponsoren en een nieuw energienet presenteren",
+        "effect": { "kapitaal": -75, "loyaliteit_zwevend": 5, "stabiliteit": 3 },
+        "vereist": { "kapitaal": 75 }
+      },
+      {
+        "tekst": "Nieuwe zoutopslag- en ontziltingstechniek demonstreren",
+        "effect": { "zonnetech": 10, "loyaliteit_zwevend": 2 }
+      },
+      {
+        "tekst": "Bescheiden delegatie sturen en luisteren",
+        "effect": { "stabiliteit": 1, "complot": -2 }
+      }
+    ]
+  },
+  {
+    "id": "duinrovers",
+    "titel": "Sabotage langs de stroomleiding",
+    "afkoeling": 500,
+    "tekst": "Onbekende snelle voertuigen vernielen masten langs een afgelegen hoogspanningslijn. Geruchten wijzen naar een rivaliserend blok.",
+    "voorwaarde": { "na_dag": 230, "kans_per_dag": 0.0022 },
+    "keuzes": [
+      {
+        "tekst": "Corridorwacht langs alle leidingen versterken",
+        "effect": { "kapitaal": -55, "stabiliteit": 2, "moraal": 3, "duur_dagen": 35 },
+        "vereist": { "kapitaal": 55 }
+      },
+      {
+        "tekst": "Bewijzen publiceren via internationale omroepen",
+        "effect": { "loyaliteit_zwevend": 3, "complot": -3, "spanning": 2 }
+      },
+      {
+        "tekst": "Schade stilzwijgend herstellen uit eigen kas",
+        "effect": { "kapitaal": -30, "zonnestroom": -30 }
+      }
+    ]
+  }
+]

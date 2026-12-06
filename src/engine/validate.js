@@ -372,8 +372,8 @@ function checkRivalen(p, fouten) {
 }
 
 // De Krant (C14): alleen waarschuwingen, de krant kan het spel nooit tegenhouden.
-export const KRANT_SOORTEN = ['start', 'aansluiting', 'afvallig', 'aandeel', 'bijna', 'fase', 'oorlog', 'vrede', 'haard_opgelost', 'haard_uitgebarsten', 'verkiezing', 'hervorming', 'kolonie', 'einde_winst', 'einde_verlies', 'te_machtig', 'nerveus', 'wapenrust'];
-export const KRANT_PLAATSHOUDERS = ['land', 'blok', 'speler', 'spelerblok', 'leider', 'rivaal', 'rivaalland', 'fase', 'aandeel', 'haard', 'jaar'];
+export const KRANT_SOORTEN = ['start', 'aansluiting', 'afvallig', 'aandeel', 'bijna', 'fase', 'oorlog', 'vrede', 'haard_opgelost', 'haard_uitgebarsten', 'verkiezing', 'hervorming', 'kolonie', 'einde_winst', 'einde_verlies', 'te_machtig', 'nerveus', 'wapenrust', 'verdrag_gesloten', 'verdrag_breuk', 'doorbraak'];
+export const KRANT_PLAATSHOUDERS = ['land', 'blok', 'speler', 'spelerblok', 'leider', 'rivaal', 'rivaalland', 'fase', 'aandeel', 'haard', 'jaar', 'verdrag', 'doorbraak'];
 function checkKrant(p, waarschuwingen) {
   const koppen = p.krant?.koppen;
   if (!koppen || typeof koppen !== 'object') return;

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "zonnepionier",
+    "naam": "De Zonnepionier",
+    "tekst": "Je bouwt 10% goedkoper in de hete vlaktes. Het hoge bouwtempo vraagt veel van je mensen: stabiliteit −1,5.",
+    "effecten": { "bouw_korting": 0.1, "stabiliteit": -1.5 },
+    "ontgrendel": { "start": true },
+    "embleem": "kraan"
+  },
+  {
+    "id": "kanaalmeester",
+    "naam": "De Kanaalmeester",
+    "tekst": "12% meer inkomsten uit kanaal- en corridorhandel. Je leger is 7% duurder, want het kapitaal zit in sluizen en vracht.",
+    "effecten": { "handel_bonus": 0.12, "leger_korting": -0.07 },
+    "ontgrendel": { "start": true },
+    "embleem": "schip"
+  },
+  {
+    "id": "miragemeester",
+    "naam": "De Miragemeester",
+    "tekst": "Strakke regie over de corridor-omroepen: informatiecontrole +5. Wie het verhaal dicteert, wekt wantrouwen: +22% vatbaarder voor complotten.",
+    "effecten": { "informatiecontrole": 5, "complot_gevoeligheid": 0.22 },
+    "ontgrendel": { "orders": { "type": "media", "minimaal": 12 } },
+    "embleem": "mast"
+  },
+  {
+    "id": "waterhoeder",
+    "naam": "De Waterhoeder",
+    "tekst": "Eerlijke waterverdeling brengt rust: +5 weerbaarheid en +2 stabiliteit. Strenge rantsoenen remmen de fabrieken: −5% productiviteit.",
+    "effecten": { "weerbaarheid": 5, "stabiliteit": 2, "productiviteit": -0.05 },
+    "ontgrendel": { "winst_zonder_oorlog": true },
+    "embleem": "sleutel"
+  },
+  {
+    "id": "duinstrateeg",
+    "naam": "De Duinstrateeg",
+    "tekst": "Mobiele woestijntroepen zijn 12% goedkoper en strijdlustiger (+4 moraal). Een gemilitariseerde corridor mort: stabiliteit −3.",
+    "effecten": { "leger_korting": 0.12, "moraal": 4, "stabiliteit": -3 },
+    "ontgrendel": { "potjes": 3 },
+    "embleem": "schild"
+  },
+  {
+    "id": "zonnegeleerde",
+    "naam": "De Zonnegeleerde",
+    "tekst": "Je zonnetech en ontzilting groeien sneller. Strenge exportregels op kennis kosten 6% handelsinkomsten.",
+    "effecten": { "tech_groei": 0.000012, "handel_bonus": -0.06 },
+    "ontgrendel": { "winst_route": "tech_factor" },
+    "embleem": "kolf"
+  }
+]

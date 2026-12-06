@@ -340,6 +340,13 @@ export const DEFAULT_KRANT = {
       sub: ['Wie ver voorstaat, krijgt tegenwind', 'Overtuigen kost nu meer moeite'] },
     wapenrust: { goed: ['{blok} houdt zich even koest', 'Adempauze voor {speler}'], slecht: [],
       sub: ['Tijd om de schade te herstellen', 'De rust duurt niet eeuwig'] },
+    // C22 Verdragen & landelijke doorbraken: standaardkoppen voor alle werelden.
+    verdrag_gesloten: { goed: ['{verdrag} getekend tussen {speler} en {land}', '{speler} en {land} bezegelen {verdrag}'], slecht: [],
+      sub: ['Gezanten spreken van een stap richting vertrouwen', 'Voorwaarden blijven streng: wie breekt, betaalt de prijs'] },
+    verdrag_breuk: { goed: [], slecht: ['{verdrag} met {land} geklapt', 'Verdragsbreuk: {verdrag} tussen {speler} en {land} voorbij'],
+      sub: ['Het vertrouwen aan tafel loopt een zware deuk op', 'Buurlanden noteren wie zijn woord niet houdt'] },
+    doorbraak: { goed: ['Doorbraak in {speler}: {doorbraak} voltooid', '{speler} zet nieuwe stap met {doorbraak}'], slecht: [],
+      sub: ['Ingenieurs en bestuurders spreken van een keerpunt', 'Elke voorsprong heeft een prijs: rivalen zoeken de zwakke plek'] },
     einde_winst: { goed: ['{spelerblok} wint de strijd om de wereld', 'Historische dag voor {speler}'], slecht: [],
       sub: ['Een tijdperk is ten einde', 'In de hoofdstad wordt gefeest'] },
     einde_verlies: { goed: [], slecht: ['Het spel is uit voor {speler}', 'Nederlaag voor {spelerblok}'],

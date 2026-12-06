@@ -1,0 +1,50 @@
+[
+  {
+    "id": "havenmeester",
+    "naam": "De Havenmeester",
+    "tekst": "Drukke kades en open vaarroutes leveren 12% extra handelsinkomsten op. Je leger is 7% duurder, want het kapitaal zit in koopvaardij.",
+    "effecten": { "handel_bonus": 0.12, "leger_korting": -0.07 },
+    "ontgrendel": { "start": true },
+    "embleem": "schip"
+  },
+  {
+    "id": "dijkbouwer",
+    "naam": "De Kadebouwer",
+    "tekst": "Je bouwt 9% goedkoper op krappe eilanden en nieuwe kolonies. Het hoge bouwtempo op beperkte grond geeft onrust: stabiliteit −1,5.",
+    "effecten": { "bouw_korting": 0.09, "stabiliteit": -1.5 },
+    "ontgrendel": { "start": true },
+    "embleem": "kraan"
+  },
+  {
+    "id": "zeekapitein",
+    "naam": "De Vlootadmiraal",
+    "tekst": "Vloot en leger zijn 11% goedkoper en je volk raakt 15% minder snel oorlogsmoe. Oorlogspatrouilles schrikken koopvaarders af: handel −6%.",
+    "effecten": { "leger_korting": 0.11, "oorlog_moeheid": -0.15, "handel_bonus": -0.06 },
+    "ontgrendel": { "potjes": 3 },
+    "embleem": "schild"
+  },
+  {
+    "id": "vuurtorenwachter",
+    "naam": "De Vuurtorenwachter",
+    "tekst": "Vaste greep op de zeevaart-omroep: informatiecontrole +5 en weerbaarheid +3. Wie elk signaal filtert, voedt wantrouwen: 20% vatbaarder voor complotten.",
+    "effecten": { "informatiecontrole": 5, "weerbaarheid": 3, "complot_gevoeligheid": 0.2 },
+    "ontgrendel": { "orders": { "type": "media", "minimaal": 12 } },
+    "embleem": "mast"
+  },
+  {
+    "id": "loods",
+    "naam": "De Stille Loods",
+    "tekst": "Je hoort havenfluisteringen voor ze aanzwellen: 15% minder vatbaar voor complotten en stabiliteit +2. Voorzichtige diplomatie tempert de vechtlust: strijdbereidheid −4.",
+    "effecten": { "complot_gevoeligheid": -0.15, "stabiliteit": 2, "moraal": -4 },
+    "ontgrendel": { "winst_zonder_oorlog": true },
+    "embleem": "sleutel"
+  },
+  {
+    "id": "cartograaf",
+    "naam": "De Zeecartograaf",
+    "tekst": "Snellere navigatie- en scheepstech en +3% productiviteit. Strenge technische standaarden op kades en werven maken bouwen 6% duurder.",
+    "effecten": { "tech_groei": 0.000011, "productiviteit": 0.03, "bouw_korting": -0.06 },
+    "ontgrendel": { "winst_route": "aantal_landen" },
+    "embleem": "kolf"
+  }
+]
