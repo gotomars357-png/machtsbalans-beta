@@ -133,10 +133,11 @@ export function vernieuwScenarios() {
   for (let i = 0; i < geldig.length; i++) if (res[geldig[i].sc.id]?.medaille) behaald += 1;
 
   el.hidden = false;
-  el.innerHTML = `<div class="sc-kop">
+  // C21-samen: ingeklapt (een <details>), zodat het startscherm één grote knop Speel houdt.
+  el.innerHTML = `<summary class="sc-kop">
       <span>Scenario-uitdagingen</span>
       <span class="zacht">${behaald} van ${geldig.length} medailles</span>
-    </div>
+    </summary>
     <p class="zacht sc-uitleg">Korte, herspeelbare opdrachten (220–300 d) met vaste start en eerlijke medaillecriteria vooraf.</p>
     <div class="sc-grid">${geldig.map(({ sc }) => {
       const r = res[sc.id];
@@ -157,7 +158,7 @@ export function vernieuwScenarios() {
           <span>🥇 ${esc(sc.medailleTekst.goud)}</span>
         </div>
         <div class="sc-actie">
-          <button type="button" class="knop primair sc-speel" data-scenario="${esc(sc.id)}">Speel</button>
+          <button type="button" class="knop primair sc-speel" data-scenario="${esc(sc.id)}">Start scenario</button>
           ${r?.pogingen ? `<span class="zacht sc-pogingen">${r.pogingen} ${r.pogingen === 1 ? 'poging' : 'pogingen'}</span>` : ''}
         </div>
       </article>`;

@@ -272,3 +272,11 @@
   #kaart-wrap:has(.scenario-balk:not([hidden])) .schok-banner { top: 88px; }
   #kaart-wrap:has(.scenario-balk:not([hidden])) .doelbalk:not([hidden]) ~ .schok-banner { top: 112px; }
 }
+
+/* C21-samen: ingeklapt onder de knop Speel */
+details.scenarios-sectie { padding: 0 16px; margin: 0 0 12px; }
+details.scenarios-sectie > summary.sc-kop { cursor: pointer; min-height: 44px; align-items: center; list-style: none; padding: 10px 0; }
+details.scenarios-sectie > summary.sc-kop::-webkit-details-marker { display: none; }
+details.scenarios-sectie > summary.sc-kop::before { content: '▸'; margin-right: 6px; color: var(--accent); }
+details.scenarios-sectie[open] > summary.sc-kop::before { content: '▾'; }
+details.scenarios-sectie[open] { padding-bottom: 14px; }

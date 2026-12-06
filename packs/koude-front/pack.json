@@ -23,6 +23,7 @@
     "verdragen": "diplomatie/verdragen.json",
     "verhaal": "story/verhaal.json",
     "krant": "story/krant.json",
+    "tutorial": "story/tutorial.json",
     "eenheden": "military/eenheden.json",
     "events": "events/events.json",
     "brandhaarden": "events/brandhaarden.json"
