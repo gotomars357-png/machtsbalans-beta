@@ -1,0 +1,96 @@
+/* ---------- C21a: bediening op de telefoon ----------
+   Tikvlakken van minstens 44 x 44 px op aanraakschermen (body.aanraak, gezet door src/ui/apparaat.js met
+   (hover: none) and (pointer: coarse)). Waar de ruimte krap is, een onzichtbaar groter raakvlak met ::before.
+   De computer (geen body.aanraak) blijft precies zoals hij was. Plus: Menu vast in de bovenbalk, de legerbalk,
+   het vel "Onbewoond land" en de les en knoppen bovenaan het eindscherm. */
+
+/* ----- algemene bedieningselementen ----- */
+body.aanraak .knop { min-height: 44px; }
+body.aanraak .knop.klein { min-height: 44px; min-width: 44px; justify-content: center; }
+body.aanraak select, body.aanraak input[type=number], body.aanraak input[type=text], body.aanraak input[type=search] { min-height: 44px; box-sizing: border-box; }
+body.aanraak input[type=range] { height: 44px; margin-block: 0; }
+body.aanraak input[type=checkbox], body.aanraak input[type=radio] { width: 22px; height: 22px; flex: none; margin: 0; }
+body.aanraak summary { min-height: 44px; box-sizing: border-box; padding-block: 13px; margin-bottom: 0; }
+body.aanraak .instellingen label.check { min-height: 44px; }
+body.aanraak .zw { min-height: 44px; }
+body.aanraak #tabs button { min-height: 44px; min-width: 44px; }
+body.aanraak #context .context-kop .knop { min-width: 44px; min-height: 44px; }
+body.aanraak .st-nogeens label { min-height: 44px; min-width: 44px; }
+body.aanraak .einde-speltest .check { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+
+/* Kaartknoppen (geluid, +, −, ⤢): zichtbaar 40 px met 4 px ertussen, het raakvlak 44 px via ::before. */
+.kaart-knoppen button { position: relative; }
+body.aanraak .kaart-knoppen button::before { content: ''; position: absolute; inset: -3px; } /* vanaf de binnenrand: 1 px rand + 2 px */
+
+/* ----- bovenbalk (C2) ----- */
+/* Computer: Menu staat na de chips, zoals vroeger in de chiprij. */
+#menu-knop { flex: none; }
+@media (max-width: 600px) {
+  /* Menu staat vast rechts in regel 1, naast het tempo; de chips scrollen in regel 2 en verdwijnen niet meer onder Menu.
+     Regel 2 staat 11 px lager dan de eerste, zodat elk raakvlak boven en onder 21 px van zijn midden heeft. */
+  #topbalk { grid-template-columns: auto minmax(0, 1fr) auto auto; row-gap: 11px; }
+  #menu-knop { grid-column: 4; grid-row: 1; height: 30px; min-height: 30px; padding: 0 10px; position: relative; font-size: 12px; }
+  body.aanraak #topbalk #menu-knop { min-height: 30px; min-width: 44px; }
+  /* Raakvlakken (gemeten vanaf de binnenrand, dus 1 px rand erbij): regel 1 tot 40 px, de chips vanaf 41 px. */
+  #menu-knop::before { content: ''; position: absolute; inset: -16px -3px -8px; }
+  body.aanraak .ev-meter::before, body.aanraak .tempo button::before { inset: -16px -3px -8px; }
+  body.aanraak #resources .res::before { inset: -5px -3px -6px; }
+  /* Regel 1 boven de chiprij (die begint met -6 px marge), zodat de onderkant van het raakvlak niet onder #resources valt. */
+  body.aanraak .ev-meter, body.aanraak #tempo { position: relative; z-index: 1; }
+}
+
+/* ----- legerbalk (C3) ----- */
+.legerbalk { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 9; width: min(520px, calc(100% - 150px));
+  box-sizing: border-box; display: grid; gap: 6px; padding: 8px 10px; background: rgba(13,20,28,.97); border: 1px solid var(--accent);
+  border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.5); font-size: 13px; }
+.legerbalk[hidden] { display: none; }
+.lb-kop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lb-kop b { color: var(--accent); }
+.lb-knoppen { display: flex; flex-wrap: wrap; gap: 6px; }
+.lb-knoppen .knop { min-height: 44px; justify-content: center; flex: 1 1 auto; }
+.lb-wis { min-width: 44px; min-height: 44px; justify-content: center; }
+.lb-val { border-color: var(--slecht); }
+.lb-strook { display: flex; align-items: center; gap: 10px; }
+.lb-strook span { flex: 1; }
+.lb-strook .knop { min-height: 44px; }
+@media (max-width: 600px) {
+  .legerbalk { position: fixed; left: 0; right: 0; bottom: 0; transform: none; width: auto; border-radius: 14px 14px 0 0; border-width: 1px 0 0;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); z-index: 11; }
+  body.legerbalk-open #toasts { bottom: calc(var(--legerbalk-h, 120px) + 8px); }
+}
+
+/* ----- vel "Onbewoond land" (C4): zelfde opmaak als het contextvel, op de computer linksonder ----- */
+.kolonie-vel { left: 12px; bottom: 12px; }
+.kolonie-vel p { margin: 4px 0; }
+.kolonie-vel .kv-hoofd { width: 100%; justify-content: center; min-height: 44px; margin-top: 6px; }
+.kolonie-vel .context-kop .knop { min-width: 44px; min-height: 44px; justify-content: center; }
+.kolonie-vel .kv-reden { font-size: 12px; }
+@media (max-width: 600px) {
+  .kolonie-vel { left: 0; bottom: 0; }
+  body:has(#kolonie-vel:not([hidden])) #toasts { bottom: calc(45svh + 8px); }
+}
+
+/* ----- eindscherm (C6): les en knoppen bovenaan ----- */
+.einde-les { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--lijn); border-left: 3px solid var(--accent); font-size: 13px; line-height: 1.4; }
+.einde-les.verlies { border-left-color: var(--slecht); }
+.einde-les .el-stap { margin-top: 6px; color: var(--accent); font-weight: 600; }
+.einde-opnieuw { grid-template-columns: 2fr 1fr; margin-top: 10px; }
+.einde-opnieuw .knop { justify-content: center; min-height: 44px; }
+@media (max-width: 380px) { .einde-opnieuw { grid-template-columns: 1fr 1fr; } }
+
+/* ----- rondleiding: "Overslaan ✕" blijft zichtbaar klein (de balk wordt niet hoger), met een raakvlak van 44 px ----- */
+body.aanraak .tutorial .tut-kop .knop.klein { min-height: 30px; position: relative; }
+body.aanraak .tutorial .tut-kop .knop.klein::before { content: ''; position: absolute; inset: -8px -3px; }
+
+/* ----- doelbalk: "Volgend doel" is op de telefoon 29 px hoog; op aanraakschermen 44 px om op te tikken ----- */
+body.aanraak .doelbalk .db-doel { min-height: 44px; }
+
+/* ----- krantenkaartje (review C21a, punt 1) -----
+   × en "Niet meer tonen" doen iets anders dan het kaartje zelf (dat opent het artikel). Daarom krijgen ze op
+   aanraakschermen een eigen raakvlak van 44 x 44 px dat helemaal binnen het kaartje ligt (het kaartje knipt af met
+   overflow: hidden) en boven de regel eronder (z-index), zodat een tik net naast de knop toch de knop raakt. */
+body.aanraak .kk-sluit { position: relative; z-index: 1; min-width: 44px; min-height: 44px; margin: -8px -12px 0 0; }
+body.aanraak .kk-uit { position: relative; z-index: 1; min-height: 44px; padding: 0 8px; margin: -6px -8px -6px 0; }
+
+/* ----- Menu: vinkjes met tikruimte aan alle kanten (review klein 4) ----- */
+body.aanraak label.wz-schakel, body.aanraak label.leer-schakel { min-height: 44px; display: flex; align-items: center; gap: 8px; padding-left: 12px; }

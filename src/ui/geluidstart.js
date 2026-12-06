@@ -3,6 +3,7 @@
 // van oplevering.js en de toasts in #toasts. main.js, map.js, pings.js en oplevering.js blijven onaangeroerd.
 import { maakGeluid, soortVanToast } from './geluid.js';
 import { opBouwGebeurtenis } from './oplevering.js';
+import { kanTrillen } from './apparaat.js';
 
 const geluid = maakGeluid();
 window.machtsbalansGeluid = geluid; // handig bij playtests en debuggen vanuit de console
@@ -22,13 +23,17 @@ try { geluid.knop(document.querySelector('.kaart-knoppen')); } catch { /* niets 
 opBouwGebeurtenis((e) => { try { geluid.bouw(e); } catch { /* niets */ } });
 
 // Subtiele haptiek op kernacties (alleen als geluid aan staat en niet bij verminderde beweging).
-const tril = (ms) => {
+// C21a: de enige ingang voor trillen. Ook lang drukken op de kaart (map.js) trilt via deze functie
+// (window.machtsbalansTril). Kan het toestel niet trillen (iPhone), dan doet tril niets. Er is geen instelling voor.
+export const tril = (ms) => {
   try {
+    if (!kanTrillen()) return;
     if (!geluid.instellingen().aan) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (typeof navigator?.vibrate === 'function') navigator.vibrate(ms);
+    navigator.vibrate(ms);
   } catch { /* niets */ }
 };
+window.machtsbalansTril = tril;
 
 const AKKOORD_ORDERS = { hefboom: 1, markt: 1, bouwrij: 1, brandhaard: 1, campagne: 1, hervorming: 1, contract_aanbod: 1, contract_actie: 1, train: 1, verbouw: 1 };
 window.addEventListener('order', (e) => {

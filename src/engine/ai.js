@@ -7,16 +7,11 @@ import { mediaStatus, voerMediaActieUit, overnameStatus, voerOvernameUit, vijand
 import { aiCyber, aiCyberVerdediging } from './cyber.js';
 import { actieveVerbouw, verbouwStatus, voerVerbouwUit, niveauVan } from './verbouw.js';
 import {
-  aiPlannenAan, aiPlanTick, aiPlanGewichten, aiHefboomFactor, aiPlanGebouwKeuze,
-  kiesAiSpecialisatie, aiPlanVerbouw, aiDoorbraakStap,
-} from './aiplan.js';
-import {
   bouw, bouwKosten, actieKosten, isOntgrendeld, vrijePlekken, voerHefboomUit, hefboomStatus, verwachteWinst,
   voerEscalatieUit, escalatieStatus, deescaleer, MOEILIJKHEID, log, opslagMax, kostenInGeld,
 } from './sim.js';
 
 export function aiTick(state) {
-  aiPlanTick(state);
   for (const c of state.landen) {
     if (c.idx === state.speler) continue;
     if ((state.dag + c.idx) % 5 === 0) { aiEconomie(state, c); aiCyberVerdediging(state, c); }
@@ -56,8 +51,6 @@ function aiEconomie(state, c) {
   else if (c.stab > 66 && c.verdeling > (ai.verdeling ?? 0.1)) c.verdeling = Math.max(0, c.verdeling - 0.01);
   const fc = P.acties.media?.find((a) => a.type === 'verdediging');
   if (fc && vijandigeMedia(state, c) > 25 && c.voorraad[R.geld] > (ai.reserve ?? 100) && mediaStatus(state, c.idx, c.idx, fc).ok) voerMediaActieUit(state, c.idx, c.idx, fc.id);
-  const metPlan = aiPlannenAan(state);
-  if (metPlan) aiDoorbraakStap(state, c, bouwReserve(state, c, ai));
   if (c.bouw.length + actieveVerbouw(c) >= P.model.max_bouw) return;
 
   const net = (r) => c.netto[r] ?? 0;
@@ -83,17 +76,12 @@ function aiEconomie(state, c) {
     const wonen = P.gebouwen.find((g) => g.woningen && beschikbaar(g));
     if (wonen) keuze = wonen.id;
   }
-  if (!keuze && metPlan) {
-    if (aiPlanVerbouw(state, c, bouwReserve(state, c, ai))) return;
-    keuze = aiPlanGebouwKeuze(state, c);
-  }
   if (!keuze && nextRandom(state) < 0.2) {
     const opties = P.gebouwen.filter((g) => g.categorie === 'maatschappij' && !g.woningen && beschikbaar(g));
     opties.sort((a, b) => (c.gebouwen[a.id] || 0) - (c.gebouwen[b.id] || 0) || a.id.localeCompare(b.id));
     if (opties.length) keuze = opties[0].id;
   }
-  const techKans = (ai.tech ?? 0.3) * (metPlan ? (aiPlanGewichten(state, c.blok)?.tech_factor ?? 1) : 1);
-  if (!keuze && nextRandom(state) < techKans) keuze = producent(state, c, R.tech);
+  if (!keuze && nextRandom(state) < (ai.tech ?? 0.3)) keuze = producent(state, c, R.tech);
   if (!keuze) {
     let best = -1;
     for (const g of P.gebouwen) {
@@ -121,8 +109,7 @@ function bouwReserve(state, c, ai) {
   const invloedFase = state.pack.verhaal.fasen.find((f) => (f.ontgrendelt || []).includes('invloed'));
   const bijnaInvloed = isOntgrendeld(state, 'invloed') || (invloedFase && state.dag >= invloedFase.dag - 60);
   const spaar = isLeider && bijnaInvloed ? 1 + 5 * (ai.invloed ?? 0.3) * mult : 1;
-  const planF = aiPlannenAan(state) ? (aiPlanGewichten(state, c.blok)?.reserve_factor ?? 1) : 1;
-  return (ai.reserve ?? 100) * spaar * planF;
+  return (ai.reserve ?? 100) * spaar;
 }
 
 // C15c: geen vrije plek voor een producent van een tekort? Verbouw dan de beste eigen producent ervan
@@ -136,24 +123,22 @@ function aiVerbouw(state, c, resId) {
     if (!best || p.eff > best.eff || (p.eff === best.eff && p.t < best.t)) best = p;
   }
   if (!best) return;
-  const keuze = aiPlannenAan(state) ? kiesAiSpecialisatie(state, c, best, resId) : null;
-  const st = verbouwStatus(state, c.idx, best.t, keuze);
+  const st = verbouwStatus(state, c.idx, best.t);
   if (!st.ok) return;
   if ((c.voorraad[P.rollen.geld] - (st.kosten[P.rollen.geld] || 0)) < bouwReserve(state, c, persAi(state, c))) return;
-  voerVerbouwUit(state, c.idx, best.t, keuze);
+  voerVerbouwUit(state, c.idx, best.t);
 }
 
 function besteHefboom(state, payer, t, budget, criterium = 'efficient') {
   let best = null;
   let bestScore = -1;
-  const metPlan = aiPlannenAan(state);
   for (const h of state.pack.acties.hefbomen) {
     const st = hefboomStatus(state, payer.idx, t.idx, h);
     if (!st.ok) continue;
     const kost = kostenInGeld(state, actieKosten(state, h, t));
     if (kost > budget) continue;
     const winst = verwachteWinst(state, payer.idx, t.idx, h);
-    const score = (criterium === 'efficient' ? winst / Math.max(1, kost) : winst) * (metPlan ? aiHefboomFactor(state, payer.blok, h) : 1);
+    const score = criterium === 'efficient' ? winst / Math.max(1, kost) : winst;
     if (score > bestScore) { bestScore = score; best = { h, winst, kost }; }
   }
   return best;
@@ -163,8 +148,7 @@ function aiInvloed(state, leider, blok) {
   const R = state.pack.rollen;
   const ai = persAi(state, leider);
   const mult = MOEILIJKHEID[state.instellingen.moeilijkheid]?.invloed ?? 1;
-  const planW = aiPlannenAan(state) ? aiPlanGewichten(state, blok.id) : null;
-  const budget = (leider.voorraad[R.geld] - (ai.reserve ?? 100)) * (ai.invloed ?? 0.3) * mult * (planW?.invloed_factor ?? 1);
+  const budget = (leider.voorraad[R.geld] - (ai.reserve ?? 100)) * (ai.invloed ?? 0.3) * mult;
 
   // Vergelding op provocaties tegen dit blok
   const recent = state.provocaties.filter((p) => p.tegen === blok.id && state.dag - p.dag < 20);
@@ -195,7 +179,7 @@ function aiInvloed(state, leider, blok) {
     rest -= keuze.h.kost;
   }
 
-  if (isOntgrendeld(state, 'escalatie') && state.instellingen.systemen.escalatie && nextRandom(state) < (ai.druk ?? 0.1) * mult * (planW?.druk_factor ?? 1)) {
+  if (isOntgrendeld(state, 'escalatie') && state.instellingen.systemen.escalatie && nextRandom(state) < (ai.druk ?? 0.1) * mult) {
     const doelen = state.landen.filter((t) => t.alignment === state.spelerBlok || (t.alignment === 'zwevend' && t.loyaliteit[state.spelerBlok] > 45));
     doelen.sort((a, b) => b.Y - a.Y);
     // Oorlog en valse vlaggen beslist de AI apart, op basis van legersterkte.
@@ -227,12 +211,11 @@ function aiInvloed(state, leider, blok) {
     const belang = media.find((a) => a.type === 'belang');
     const nep = media.find((a) => a.type === 'nepnieuws');
     const doelen = state.landen.filter((t) => !t.vast && t.alignment !== blok.id).sort((a, b) => b.Y - a.Y || a.idx - b.idx).slice(0, 4);
-    const mediaF = planW?.media_factor ?? 1;
-    if (belang && nextRandom(state) < (0.25 + (ai.invloed ?? 0.3) * 0.4) * mediaF) {
+    if (belang && nextRandom(state) < 0.25 + (ai.invloed ?? 0.3) * 0.4) {
       const t = doelen.find((x) => mediaStatus(state, leider.idx, x.idx, belang).ok);
       if (t) voerMediaActieUit(state, leider.idx, t.idx, belang.id);
     }
-    if (nep && nextRandom(state) < (0.1 + (ai.druk ?? 0.1)) * mediaF) {
+    if (nep && nextRandom(state) < 0.1 + (ai.druk ?? 0.1)) {
       const t = doelen.find((x) => mediaStatus(state, leider.idx, x.idx, nep).ok);
       if (t) voerMediaActieUit(state, leider.idx, t.idx, nep.id);
     }

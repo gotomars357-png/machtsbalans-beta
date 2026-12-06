@@ -100,7 +100,6 @@ export function validatePack(p) {
   checkRivalen(p, fouten);
   checkKrant(p, waarschuwingen);
   checkDoorbraken(p, resIds, gebIds, fouten);
-  checkVerdragen(p, resIds, fouten);
   for (const o of p.verhaal.overwinning || []) {
     if (!OVERWINNING_TYPES.includes(o.type)) fouten.push(`Onbekende overwinningsvoorwaarde '${o.type}'.`);
   }
@@ -447,24 +446,5 @@ function checkBrandhaarden(p, resIds, gebIds, fouten, waarschuwingen) {
     if (u.event != null && !eventIds.has(u.event)) fouten.push(`${waar}: uitbarsting verwijst naar onbekend event '${u.event}'.`);
     checkEffect(`${waar}, uitbarsting`, u.effect || {}, resIds, waarschuwingen, fouten, p);
     checkEffect(`${waar}, opgelost`, b.opgelost?.effect || {}, resIds, waarschuwingen, fouten, p);
-  }
-}
-
-// Verdragen met voorwaarden (diplomatie/verdragen.json of defaults): unieke soorten, positieve duur, geldige kosten.
-function checkVerdragen(p, resIds, fouten) {
-  if (p.verdragen == null) return;
-  if (!Array.isArray(p.verdragen)) { fouten.push('verdragen moet een lijst zijn.'); return; }
-  const ids = new Set();
-  for (let i = 0; i < p.verdragen.length; i++) {
-    const v = p.verdragen[i];
-    if (!v?.id) { fouten.push('Een verdrag mist een id.'); continue; }
-    if (ids.has(v.id)) fouten.push(`Verdrag '${v.id}' komt dubbel voor.`);
-    ids.add(v.id);
-    if (!v.naam) fouten.push(`Verdrag '${v.id}' mist een naam.`);
-    if (!(typeof v.duur === 'number' && v.duur > 0)) fouten.push(`Verdrag '${v.id}': duur moet > 0 zijn.`);
-    if (v.onderhoud_geld != null && (typeof v.onderhoud_geld !== 'number' || v.onderhoud_geld < 0)) fouten.push(`Verdrag '${v.id}': onderhoud_geld moet >= 0 zijn.`);
-    for (const r of Object.keys(v.kosten || {})) {
-      if (!resIds.has(r)) fouten.push(`Verdrag '${v.id}' kost onbekende resource '${r}'.`);
-    }
   }
 }

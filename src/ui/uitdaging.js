@@ -99,10 +99,9 @@ export function vernieuwUitdaging() {
   const beste = leesBeste()[sleutel] ?? [];
   const naamM = { makkelijk: 'Makkelijk', normaal: 'Normaal', moeilijk: 'Moeilijk' }[inst.moeilijkheid];
   el.hidden = false;
-  el.innerHTML = `<div class="uitdaging-kop"><span>Uitdaging van vandaag</span><span class="num">${datumTekst(sleutel)}</span></div>
-    <p><b>${esc(land?.naam ?? inst.land)}</b> in ${esc(p.pack.meta.naam)} · ${naamM}</p>
-    <p class="zacht">${UITDAGING_DOEL} Iedereen speelt vandaag dezelfde wereld.</p>
-    ${beste.length ? `<p class="zacht">Jouw beste vandaag: <b class="num">${beste[0].score}</b> (${beste.length} ${beste.length === 1 ? 'poging' : 'pogingen'})</p>` : ''}
-    <button class="knop primair" id="uitdaging-knop">Speel de uitdaging</button>`;
+  // C21a: één compact kaartje onder de knop Speel, met één knop. De uitdaging speelt zonder rondleiding.
+  el.innerHTML = `<div class="uitdaging-tekst"><b>Uitdaging van vandaag</b>
+      <span class="zacht">${esc(land?.naam ?? inst.land)} · ${naamM}${beste.length ? ` · jouw beste <b class="num">${beste[0].score}</b>` : ''}</span></div>
+    <button class="knop" id="uitdaging-knop" title="${esc(UITDAGING_DOEL)} Iedereen speelt vandaag dezelfde wereld (${esc(p.pack.meta.naam)}, ${datumTekst(sleutel)}), zonder rondleiding.">Doe mee</button>`;
   el.querySelector('#uitdaging-knop').onclick = () => bron.start(p.pack, uitdagingInstellingen(p.pack, datumSleutel()));
 }

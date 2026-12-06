@@ -27,9 +27,6 @@ import { gebiedCentra, gebiedVan, voerBouwrijUit, bouwrijTick, bouwrijAfdruk } f
 import { voerMarktUit, marktTick, marktAfdruk, verkoopStart, verkoopOverschot } from './markt.js'; // C18a
 import { bijsturingTick, bijsturingAfdruk, bijsturingFactor, meegroeiendAan, kennisDiffusie, welvaartTrek, stelSpeelstijlIn, vgRij, mgWaarde } from './bijsturing.js'; // C18c + adaptief niveau
 import { specialisatieVan, berekenSpecEffecten, voerDoorbraakUit, doorbraakTick, doorbraakAfdruk } from './doorbraken.js';
-import { pasScenarioToe, scenarioTick, scenarioAfdruk } from './scenarios.js';
-import { aiPlanAfdruk } from './aiplan.js';
-import { initVerdragen, voerVerdragUit, verdragenTick, aiVerdragenTick, verdragSchendingDoorActie, verdragenAfdruk } from './verdragen.js';
 
 export const MOEILIJKHEID = {
   makkelijk: { econ: 0.93, invloed: 0.6, oorlog: 0.2, naam: 'Makkelijk' },
@@ -43,7 +40,7 @@ export function createGame(pack, settings = {}) {
   const s = {
     seed: 12345, moeilijkheid: 'normaal', onboarding: true, land: null,
     ...settings,
-    systemen: { events: true, schokken: true, escalatie: true, contracten: true, brandhaarden: false, verbouw: false, verdragen: false, ...(settings.systemen || {}) },
+    systemen: { events: true, schokken: true, escalatie: true, contracten: true, brandhaarden: false, verbouw: false, ...(settings.systemen || {}) },
   };
   pack.gebouwIndex ??= Object.fromEntries(pack.gebouwen.map((g) => [g.id, g]));
   pack.resIndex ??= Object.fromEntries(pack.resources.map((r) => [r.id, r]));
@@ -105,7 +102,6 @@ export function createGame(pack, settings = {}) {
 
   const spelerIdx = state.landen.findIndex((l) => l.id === s.land);
   initContracten(state);
-  initVerdragen(state);
   state.speler = spelerIdx >= 0 ? spelerIdx : state.landen.findIndex((l, i) => pack.landen[i].speelbaar);
   const speler = state.landen[state.speler];
   state.spelerBlok = speler.blok;
@@ -141,7 +137,6 @@ export function createGame(pack, settings = {}) {
   }
   state.startYs = state.landen.map((c) => c.Y); // niveau: de startproductie per land (groei-maat voor bijsturing.js; niet in de afdruk)
   faseTick(state, true);
-  if (s.scenario) pasScenarioToe(state);
   aggregeerBlokken(state);
   registreerGeschiedenis(state);
   return state;
@@ -654,7 +649,6 @@ function overwinningTick(state) {
     state.uitkomst = { spelerWint: false, reden: 'Regeringsval', tekst: 'Je land heeft twee revoluties doorgemaakt. Je bent de macht kwijt.', dag: state.dag };
     return;
   }
-  if (state.instellingen?.scenario) { scenarioTick(state); return; }
   for (const o of V.overwinning || []) {
     if (state.dag < (o.min_dag ?? 300)) continue;
     for (const b of state.blokken) {
@@ -712,7 +706,6 @@ export function tick(state) {
   marktTick(state); // C18a: de marktdruk zakt (niets zonder groei)
   if (heeftSloop(state)) sloopOpruim(state);
   contractenTick(state);
-  verdragenTick(state);
   const inkomen = speler.voorraad[state.pack.rollen.geld] - geldVoor;
   bouwrijTick(state); // C17c: de wachtrij na de bouw van vandaag en na de orders van de speler
   samenlevingTick(state);
@@ -725,7 +718,6 @@ export function tick(state) {
   bijsturingTick(state); // C18c: wie ver voorstaat, wekt wantrouwen (niets zonder meegroeiend)
   aiTick(state);
   aiContractenTick(state);
-  aiVerdragenTick(state);
   legerTick(state);
   commandantenTick(state);
   if (state.instellingen.systemen.schokken) schokkenTick(state);
@@ -791,7 +783,6 @@ export function applyOrder(state, o) {
     case 'overname': return voerOvernameUit(state, s, o.doel, o.actie);
     case 'netwerk': return voerNetwerkActieUit(state, s, o.doel, o.actie);
     case 'contract': return voerContractUit(state, s, o);
-    case 'verdrag': return voerVerdragUit(state, s, o);
     case 'brandhaard': return voerBrandhaardActieUit(state, s, o.id, o.actie);
     case 'train': return train(state, s, o.eenheid);
     case 'beweeg': return beweegEenheden(state, s, o.eenheden, o.tegel);
@@ -924,8 +915,8 @@ export function voerEscalatieUit(state, payerIdx, doelIdx, actieId, opties = {})
   const st = escalatieStatus(state, payerIdx, doelIdx, e);
   if (!st.ok) return st;
   if (e.type === 'oorlog') return verklaarOorlog(state, payerIdx, doelIdx, e, st);
-  if (e.type === 'complot') { const res = voerComplotUit(state, payerIdx, doelIdx, e, st); if (res.ok && res.ontdekt) verdragSchendingDoorActie(state, payerIdx, doelIdx, 'complot', true); return res; }
-  if (e.type === 'valse_vlag') { const res = voerValseVlagUit(state, payerIdx, doelIdx, e, st); if (res.ok && res.ontdekt) verdragSchendingDoorActie(state, payerIdx, doelIdx, 'valse_vlag', true); return res; }
+  if (e.type === 'complot') return voerComplotUit(state, payerIdx, doelIdx, e, st);
+  if (e.type === 'valse_vlag') return voerValseVlagUit(state, payerIdx, doelIdx, e, st);
   if (e.type === 'cyber') return voerCyberUit(state, payerIdx, doelIdx, e, opties);
   const payer = state.landen[payerIdx];
   const t = state.landen[doelIdx];
@@ -968,7 +959,6 @@ export function voerEscalatieUit(state, payerIdx, doelIdx, actieId, opties = {})
   log(state, `${wie} ${e.naam.toLowerCase()} in tegen ${t.naam}.${st.sprong ? ' Sprong op de ladder: dubbele politieke kosten.' : ''}`, soort, payerIdx !== state.speler);
   if (ontdekt) log(state, `De operatie tegen ${t.naam} is uitgekomen. Loyaliteit daalt overal.`, payerIdx === state.speler ? 'slecht' : 'goed', true);
   if (payerIdx === state.speler) state.balans.invloed += kostenInGeld(state, kosten) * 0.03;
-  verdragSchendingDoorActie(state, payerIdx, doelIdx, 'escalatie', !e.ontdekkans || ontdekt);
   return { ok: true, ontdekt, sprong: st.sprong };
 }
 
@@ -1056,5 +1046,5 @@ export function vingerafdruk(state) {
   const leger = state.eenheden.map((u) => `${u.id}:${u.t}:${u.hp.toFixed(2)}`).join(',');
   const regimes = state.landen.map((c) => c.regime[0]).join('');
   const keten = state.eventKeten.length ? `#k${state.eventKeten.map((k) => `${k.id}@${k.dag}@${k.land}`).join(',')}` : '';
-  return `${state.dag}#${state.rng}#${parts.join(';')}#${leger}#${state.oorlogen.length}#${regimes}#${state.kolonies.length}${contractenAfdruk(state)}${keten}${brandhaardenAfdruk(state)}${verbouwAfdruk(state)}${bouwrijAfdruk(state)}${marktAfdruk(state)}${bijsturingAfdruk(state)}${doorbraakAfdruk(state)}${scenarioAfdruk(state)}${aiPlanAfdruk(state)}${verdragenAfdruk(state)}`;
+  return `${state.dag}#${state.rng}#${parts.join(';')}#${leger}#${state.oorlogen.length}#${regimes}#${state.kolonies.length}${contractenAfdruk(state)}${keten}${brandhaardenAfdruk(state)}${verbouwAfdruk(state)}${bouwrijAfdruk(state)}${marktAfdruk(state)}${bijsturingAfdruk(state)}${doorbraakAfdruk(state)}`;
 }

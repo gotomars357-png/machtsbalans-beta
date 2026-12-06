@@ -1,6 +1,6 @@
 [
-  { "id": "drie-zeeen", "pad": "packs/drie-zeeen" },
-  { "id": "koude-front", "pad": "packs/koude-front" },
-  { "id": "archipel", "pad": "packs/archipel" },
-  { "id": "minimaal", "pad": "packs/minimaal" }
+  { "id": "drie-zeeen", "pad": "packs/drie-zeeen", "zin": "Drie blokken rond drie binnenzeeën. Energie en chips bepalen wie groeit.", "kleur": "#3f8fd2", "icoon": "🌊" },
+  { "id": "koude-front", "pad": "packs/koude-front", "zin": "Een koude oorlog van olie, staal en raketten.", "kleur": "#c8504a", "icoon": "❄️" },
+  { "id": "archipel", "pad": "packs/archipel", "zin": "Eilanden, havens en kolonies. Wie de zee beheerst, wint.", "kleur": "#2bb39a", "icoon": "🏝️" },
+  { "id": "minimaal", "pad": "packs/minimaal", "maker": true }
 ]
