@@ -5,6 +5,7 @@
 
 import { toestand } from './evenwicht.js';
 import * as onderpaneelStd from './onderpaneel.js';
+import { PRIO } from './regie.js';
 
 export const GROEI_DREMPELS = [1.25, 1.5, 2, 3];
 export const BOUW_DREMPELS = [3, 6, 10];
@@ -355,6 +356,8 @@ export function detecteerMijlpalen(geheugen, s, lijst = null) {
 
 // ---------- DOM-laag ----------
 
+const ONDERWERP = { fase: 'fase', doorbraak: 'doorbraak', 'eerste-kolonie': 'kolonie' };
+
 export function maakMomentum(api) {
   const { ui } = api;
   const onderpaneel = api.onderpaneel ?? onderpaneelStd;
@@ -386,6 +389,7 @@ export function maakMomentum(api) {
   function verberg() {
     st.actief = null;
     el.hidden = true;
+    api.regie?.laat('momentum');
   }
 
   function toon(m, now) {
@@ -420,7 +424,12 @@ export function maakMomentum(api) {
     const top = lijst[0];
     const wacht = top.prio >= 5 ? PRIO_RUST_MS : RUST_MS;
     if (now - st.laatsteMs < wacht) return;
-    toon(top, now);
+    if (!api.regie) { toon(top, now); return; }
+    // C24: op zijn beurt; over een fase, doorbraak of kolonie kwam al een melding.
+    api.regie.leg({
+      naam: 'momentum', prio: PRIO.momentum, duur: TOON_MS, houdbaar: 8000, onderwerp: ONDERWERP[top.sleutel.split(':')[0]] ?? null,
+      kan: () => ui.state === s && !geblokkeerd(s), toon: () => toon(top, st.nu), weg: verberg, terug: true,
+    });
   }
 
   function lus(now) {

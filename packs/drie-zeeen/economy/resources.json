@@ -10,6 +10,6 @@
     "waarschuw_dagen": 40, "advies": "Honger kost je bevolking en zet de straat op scherp." },
   { "id": "kapitaal", "naam": "Kapitaal", "rol": "geld", "icoon": "◈", "kleur": "#e8d7a5", "start": 300 },
   { "id": "chips", "naam": "Chips & AI", "rol": "tech", "icoon": "◧", "kleur": "#8fb8ff", "start": 0, "opslag_max": 300,
-    "vol_waarschuwing": true, "advies": "Chips laten je technologie groeien; een volle opslag is verspilde kracht." },
+    "vol_waarschuwing": true, "advies": "Chips laten je technologie groeien; gebruik ze zodra je opslag vol raakt." },
   { "id": "stabiliteit", "naam": "Stabiliteit", "rol": "stabiliteit", "icoon": "⚖", "kleur": "#d6a2e8", "start": 65 }
 ]

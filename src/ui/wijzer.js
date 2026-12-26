@@ -20,6 +20,7 @@ import { aanbevolen } from './bouwlade.js';
 import { besteGebouw, brandhaardDoel } from './doelen.js';
 import { gebiedNaam, gebiedenVan, zoalsThuis } from './gebieden.js';
 import * as onderpaneel from './onderpaneel.js';
+import { PRIO } from './regie.js';
 
 // ---------- getallen (echte tijd in ms, speltijd in dagen) ----------
 export const AFKOEL_MS = 90000;        // tussen twee kaartjes minstens zo lang
@@ -60,8 +61,9 @@ export const TEKST = {
   stilTekort: (g) => `Je bouwers staan stil. Een ${g} lost een tekort op.`,
   volOmzetten: (res, g) => `Je hebt ${res} over: zet het om in groei. Bouw een ${g}.`, // C18a
   rem: (res, g, waar) => `Je groei staat stil: te weinig ${res}. Bouw een ${g}, ${waar}.`, // C18b
-  volOpslag: (res, g) => `Je opslag voor ${res} is vol: wat erbij komt, gaat verloren. Een ${g} geeft meer ruimte.`,
-  volVerbruik: (res, g) => `Je opslag voor ${res} is vol: wat erbij komt, gaat verloren. Een ${g} gebruikt het.`,
+  volOpslag: (res, g) => `Je opslag voor ${res} is vol. Het overschot wordt vanzelf verkocht. Met een ${g} bewaar je meer.`,
+  volVerbruik: (res, g) => `Je opslag voor ${res} is vol. Het overschot wordt vanzelf verkocht. Een ${g} levert meer op.`,
+  volKwijt: (res, g) => `Je opslag voor ${res} is vol: wat erbij komt, gaat verloren. Een ${g} helpt.`, // alleen in oude potjes zonder groei
 };
 const RICHTING = ['oosten', 'zuidoosten', 'zuiden', 'zuidwesten', 'westen', 'noordwesten', 'noorden', 'noordoosten'];
 const ICOON = { tekort: '⚠', dreiging: '⚔', brandhaard: '🔥', kolonie: '🚩', stil: '🔨', vol: '📦', rem: '⛏' };
@@ -244,7 +246,7 @@ function volKandidaten(s, ctx) {
     const res = resNaam(s, x.r).toLowerCase();
     const k = bouwKandidaat(s, ctx, o.gebouw, () => ({
       sleutel: `vol:${x.r}`, soort: 'vol', icoon: x.icoon || ICOON.vol, dekt: null, r: x.r, waarom: { type: 'oplosser', r: x.r },
-      zin: (o.soort === 'opslag' ? TEKST.volOpslag : o.soort === 'omzetten' ? TEKST.volOmzetten : TEKST.volVerbruik)(res, gebouwNaam(s, o.gebouw)),
+      zin: (!s.instellingen?.groei ? TEKST.volKwijt : o.soort === 'opslag' ? TEKST.volOpslag : o.soort === 'omzetten' ? TEKST.volOmzetten : TEKST.volVerbruik)(res, gebouwNaam(s, o.gebouw)),
     }));
     if (k) uit.push(k);
   }
@@ -424,6 +426,7 @@ export function maakWijzer(api) {
     w.k = null;
     el.hidden = true;
     pijl.hidden = true;
+    api.regie?.laat('wijzer');
   }
 
   // Het randpijltje: ligt de plek buiten beeld, dan wijst het aan de rand van de kaart die kant op.
@@ -541,7 +544,11 @@ export function maakWijzer(api) {
       bekekenGebied: api.gebieden?.huidig?.() ?? -1, stilSinds: w.mem.stilSinds, volSinds: w.mem.volSinds, lijst,
       hulpLicht: !!w.hulpLicht?.(),
     });
-    if (k) toon(k, now);
+    if (!k) return;
+    // C24: op zijn beurt. Mag het nu niet, dan vraagt hij het over een seconde opnieuw.
+    const prio = k.soort === 'tekort-rood' || k.soort === 'dreiging' ? PRIO.alarm : PRIO.wijzer;
+    if (api.regie && !api.regie.pak('wijzer', prio, verberg)) return;
+    toon(k, now);
   }
 
   // Een eigen lus (één keer per seconde rekenen, elk beeld het pijltje en de blokkades): frame() in main.js blijft gelijk.

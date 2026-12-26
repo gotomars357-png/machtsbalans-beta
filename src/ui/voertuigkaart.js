@@ -16,6 +16,7 @@ import { tegelOp } from '../engine/geografie.js';
 import { ZOOM_TREIN, treinOp, treinPlek, treinInfo } from './treinkaart.js';
 import { puntOp } from './infra.js';
 import { stilOp } from './straatstand.js';
+import * as onderpaneel from './onderpaneel.js';
 
 // Vanaf deze zoom tekent leven.js personenauto's als voertuig (ZOOM_AUTO daar; leven.js exporteert hem niet).
 export const ZOOM_AUTO = 5;
@@ -423,7 +424,7 @@ export class VoertuigKaart {
       if (ctx && !ctx.hidden && typeof PointerEvent === 'function') ctx.querySelector('[data-actie=sluit-context]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     }
     // meteen tonen, en in het volgende beeld (na de eerste routelijn) nog eens op de goede plek zetten
-    if (this.el) { this.el.hidden = false; this.werkBij(this.view, this.view?.echtNu ?? 0, true); this.laatst = -1e9; }
+    if (this.el) { this.el.hidden = false; onderpaneel.open('voertuig', () => this.sluit()); this.werkBij(this.view, this.view?.echtNu ?? 0, true); this.laatst = -1e9; }
   }
 
   // C15b: de kaart openen op een sleutel uit het gebouwpaneel en erheen vliegen (naar zoom 6 of dieper). Een trein of
@@ -448,6 +449,7 @@ export class VoertuigKaart {
     this.heeftPlek = false;
     this.einde = 0;
     if (this.el && !this.el.hidden) this.el.hidden = true;
+    onderpaneel.sluit('voertuig');
   }
 
   // Waar is het voertuig van de kaart nu (per soort)? Vult this.plek of geeft null.

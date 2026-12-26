@@ -19,7 +19,8 @@ import { campagneStatus } from '../engine/samenleving.js';
 import { achterstand } from '../engine/bijsturing.js';
 import { brandhaardenVan, goedkoopsteActie } from '../engine/brandhaarden.js';
 import { keuzeStatus } from '../engine/events.js';
-import { actieveVerbouw } from '../engine/verbouw.js';
+import { actieveVerbouw, niveauVan, verbouwStatus, isVerbouwbaar } from '../engine/verbouw.js';
+import { doorbraakLijst, doorbraakStatus, specialisatiesVan } from '../engine/doorbraken.js';
 import { toestand, oplossers, bouwKaartData, ergste, marktOplosser, groeiNu } from './evenwicht.js';
 import { aanbevolen } from './bouwlade.js';
 import { kandidaten as wijzerKandidaten, bijhouden, bouwPlek } from './wijzer.js';
@@ -41,10 +42,22 @@ export const TECH_ACHTER = 0.15;  // loopt een rivaal zoveel voor in technologie
 // Voorlopige score per soort (de volgorde van belang, en de schatting als er geen tijd is om te rekenen).
 export const VOORRANG = {
   gevaar: 100, 'tekort-rood': 95, aansluiting: 85, rem: 70, markt: 64, tech: 60, land: 55, tekort: 50,
-  kolonie: 40, stil: 35, vol: 30, groei: 20, spaar: 5, wacht: 0,
+  kolonie: 40, doorbraak: 46, stichten: 44, verbouw: 38, stil: 35, vol: 30, groei: 20, spaar: 5, wacht: 0,
 };
 // De score van een doorgerekende stap: voorrang + gewichten × wat de vooruitrekening laat zien.
 export const GEWICHT = { voortgang: 400, groei: 100, gevaar: 40, uitstel: 15, schade: 20 };
+
+// C24: gemiste kansen. Het ? licht ook op als er veel geld stilligt terwijl je bouwers ruimte hebben, of als je productie
+// ver achter die van de koploper ligt; niet alleen als een ander blok bijna wint.
+export const STIL_GELD_DAGEN = 5;     // zoveel keer je productie per dag aan geld ...
+export const STIL_GELD_BASIS = 300;   // ... plus dit, met een vrije bouwer: dan ligt geld stil
+export const PRODUCTIE_ACHTER = 0.6;  // minder dan dit deel van de productie van de koploper: ver achter
+export const GEMIST_VANAF = 60;       // de eerste dagen is iedereen klein
+export const GEMIST_EXTRA = 17;       // zoveel eerder komen stappen waar stil geld naartoe kan (net na rem en markt)
+export const KOLONIES_GENOEG = 4;     // daarna wijst het ? niet meer op een nieuwe kolonie
+// Wat een doorbraak waard is voor je groei; in een oorlog tellen de laatste twee ook.
+const DOORBRAAK_WAARDE = { productiviteit: 10, energie_korting: 1, handel_bonus: 1, bouw_korting: 1.5, stabiliteit: 0.02, media_kracht: 0.3 };
+const DOORBRAAK_OORLOG = { luchtafweer: 2, leger_korting: 2 };
 
 // ---------- teksten (kort en gewoon: wat hoogstens 8 woorden, waarom hoogstens 12) ----------
 export const TEKST = {
@@ -69,6 +82,19 @@ export const TEKST = {
   belasting: 'Verlaag de belasting een stukje',
   belastingWaarom: 'Het volk is onrustig. Lagere belasting geeft rust.',
   groei: 'Je bouwers hebben ruimte. Dit laat je productie groeien.',
+  // C24: gemiste kansen
+  doorbraak: (naam) => `Start de doorbraak ${naam}`,
+  doorbraakWaarom: 'Je kunt dit nu betalen. Het voordeel blijft; bekijk ook de keerzijde.',
+  specialisatie: (g, naam) => `Verbouw je ${g} tot ${naam}`,
+  verbouw: (g, n) => `Verbouw je ${g} naar niveau ${n}`,
+  verbouwWaarom: (n) => `Verdient zichzelf terug in ongeveer ${n} dagen.`,
+  stichtSchip: 'Stuur je kolonistenschip naar onbewoond land',
+  stichtTrain: (e) => `Leid een ${e} op`,
+  stichtHaven: (waar) => `Bouw een haven ${waar}`,
+  stichtWaarom: 'Er ligt nog onbewoond land. Daar kun je een kolonie stichten.',
+  stichtVerwacht: 'een kolonie met nieuwe bouwgrond',
+  geldStil: (n, icoon) => `Er ligt ${n} ${icoon} stil. Zo gebruik je het:`,
+  productieAchter: 'Je productie blijft ver achter. Dit helpt:',
   spaar: (g, n) => `Spaar ${n} ${n === 1 ? 'dag' : 'dagen'} voor een ${g}`,
   spaarWaarom: (res) => `Dan komt er weer ${res} binnen.`,
   wacht: 'Je bouwers zijn druk bezig',
@@ -394,6 +420,129 @@ function doelStap(s, uit) {
   uit.push({ sleutel: d.id, soort: 'gevaar', icoon: '⚠', wat: d.titel, waarom: String(d.waarom ?? '').split(' · ')[0], verwacht: TEKST.minderGevaar, doe: { type: 'knop', tab: d.naar.tab, knop: d.naar.knop }, order: () => ({ ...order }) });
 }
 
+// ---------- C24: gemiste kansen ----------
+
+// De doorbraak die nu kan en het meest voor je groei doet.
+function doorbraakStap(s, uit) {
+  const lijst = doorbraakLijst(s);
+  if (!lijst.length || spelerVan(s).doorbraakBezig) return;
+  const oorlog = leger.oorlogenVan(s, spelerVan(s)).length > 0;
+  let best = null;
+  for (let i = 0; i < lijst.length; i++) {
+    const d = lijst[i];
+    if (!doorbraakStatus(s, s.speler, d.id).ok) continue;
+    let w = 0;
+    for (const [k, v] of Object.entries(d.effecten ?? {})) w += v * ((DOORBRAAK_WAARDE[k] ?? 0) + (oorlog ? DOORBRAAK_OORLOG[k] ?? 0 : 0));
+    if (w > 0.05 && (!best || w > best.w)) best = { d, w };
+  }
+  if (!best) return;
+  const { d } = best;
+  uit.push({
+    sleutel: `doorbraak:${d.id}`, soort: 'doorbraak', icoon: d.icoon ?? '🔬', wat: TEKST.doorbraak(d.naam), waarom: TEKST.doorbraakWaarom,
+    verwacht: String(d.kort ?? TEKST.meerProductie).replace(/\.$/, ''),
+    doe: { type: 'knop', tab: 'economie', knop: `[data-actie="doorbraak"][data-id="${d.id}"]` }, order: () => ({ type: 'doorbraak', id: d.id }),
+  });
+}
+
+// De verbouwing (met een richting als die er is) die zichzelf het snelst terugverdient.
+// Niet voor een gebouw dat vraagt wat al tekortkomt, of alleen maakt waar de opslag al vol van is.
+function verbouwStap(s, lijst, uit) {
+  const krap = new Set(lijst.filter((x) => x.niveau === 'rood' || x.niveau === 'oranje').map((x) => x.r));
+  const vol = new Set(lijst.filter((x) => x.niveau === 'goud').map((x) => x.r));
+  const past = (g) => {
+    const maakt = Object.keys(g.productie ?? {}).filter((r) => g.productie[r] > 0);
+    return !Object.keys(g.verbruik ?? {}).some((r) => g.verbruik[r] > 0 && krap.has(r)) && !(maakt.length && maakt.every((r) => vol.has(r)));
+  };
+  const c = spelerVan(s);
+  if (projecten(c) >= s.pack.model.max_bouw) return;
+  // Per soort gebouw en niveau alleen het gebouw met het hoogste rendement: dat verdient het snelst terug.
+  const top = new Map();
+  for (let i = 0; i < c.plaatsingen.length; i++) {
+    const p = c.plaatsingen[i];
+    if (p.verbouw || !isVerbouwbaar(s.pack.gebouwIndex[p.g]) || !past(s.pack.gebouwIndex[p.g])) continue;
+    const k = `${p.g}:${niveauVan(p)}`;
+    if (!top.has(k) || p.eff > top.get(k).eff) top.set(k, p);
+  }
+  let best = null;
+  for (const p of top.values()) {
+    const richtingen = niveauVan(p) === 1 ? specialisatiesVan(s, p.g) : [];
+    const keuzes = richtingen.length ? richtingen.map((x) => x.id) : [null];
+    for (let j = 0; j < keuzes.length; j++) {
+      const st = verbouwStatus(s, s.speler, p.t, keuzes[j]);
+      if (st.ok && st.terug != null && (!best || st.terug < best.st.terug)) best = { p, st, keuze: keuzes[j] };
+    }
+  }
+  if (!best) return;
+  const { p, st, keuze } = best;
+  const g = gebouwNaam(s, p.g).toLowerCase();
+  uit.push({
+    sleutel: `verbouw:${p.g}`, soort: 'verbouw', icoon: '🔧', wat: keuze ? TEKST.specialisatie(g, st.specialisatie.naam.toLowerCase()) : TEKST.verbouw(g, st.naar),
+    waarom: TEKST.verbouwWaarom(st.terug), verwacht: st.specialisatie?.voordeel?.replace(/\.$/, '') ?? TEKST.meerProductie,
+    doe: { type: 'tegel', tegel: p.t, knop: `[data-actie="verbouw"][data-tegel="${p.t}"]${keuze ? `[data-keuze="${keuze}"]` : ''}` },
+    order: () => (keuze ? { type: 'verbouw', tegel: p.t, keuze } : { type: 'verbouw', tegel: p.t }),
+  });
+}
+
+// Een kolonie stichten: een schip dat klaarligt sturen, anders een schip opleiden, anders een haven bouwen. Alleen als
+// er onbewoond land is dat je echt kunt bereiken.
+function stichtStap(s, lijst, uit) {
+  const P = s.pack;
+  const geo = P.geo;
+  const type = P.eenheden.find((e) => e.kolonist);
+  if (!type || !sim.isOntgrendeld(s, 'leger') || !sim.isOntgrendeld(s, type.id)) return;
+  const vrij = geo.onbewoond.filter((i) => s.eigenaar[i] === -2);
+  if (!vrij.length || s.kolonies.filter((k) => k.land === s.speler).length >= KOLONIES_GENOEG) return;
+  const c = spelerVan(s);
+  if (c.training.some((x) => x.type === type.id) || c.bouw.some((b) => b.gebouw === type.gebouw)) return; // er komt al iets aan
+  const doelVanaf = (van) => {
+    const h = geo.tegels[van];
+    const d = (i) => Math.hypot(geo.tegels[i].k - h.k, geo.tegels[i].r - h.r);
+    return vrij.slice().sort((a, b) => d(a) - d(b) || a - b).slice(0, 4).find((i) => leger.eilandBereikbaar(s, s.speler, van, i, type)) ?? -1;
+  };
+  const basis = { soort: 'stichten', icoon: '🚩', waarom: TEKST.stichtWaarom, verwacht: TEKST.stichtVerwacht };
+  const schepen = s.eenheden.filter((u) => u.land === s.speler && u.type === type.id);
+  if (schepen.length) {
+    // Vaart er al een, dan is er niets te doen. Van de schepen die klaarliggen het eerste dat ergens kan komen.
+    if (schepen.some((x) => x.pad.length)) return;
+    let u = null; let doel = -1;
+    for (let i = 0; i < schepen.length && doel < 0; i++) { u = schepen[i]; doel = doelVanaf(u.t); }
+    if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:schip', wat: TEKST.stichtSchip, doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="stuur"]' }, order: () => ({ type: 'beweeg', eenheden: [u.id], tegel: doel }) });
+    return;
+  }
+  // De haven waar het schip straks verschijnt (zelfde regel als leger.train). Ligt die aan een binnenwater, dan komt een
+  // schip nergens: dan geen voorstel.
+  const havens = c.plaatsingen.filter((p) => p.g === type.gebouw);
+  const haven = havens[c.training.length % Math.max(1, havens.length)];
+  if (haven) {
+    const doel = leger.trainStatus(s, s.speler, type.id).ok ? doelVanaf(haven.t) : -1;
+    if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:train', wat: TEKST.stichtTrain(type.naam.toLowerCase()), doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="train"]' }, order: () => ({ type: 'train', eenheid: type.id }) });
+    return;
+  }
+  const k = bouwStap(s, lijst, type.gebouw, { ...basis, sleutel: 'sticht:haven' });
+  if (k && doelVanaf(k.doe.tegel) >= 0) uit.push({ ...k, wat: TEKST.stichtHaven(waarTekst(s, k.doe.gebied)) });
+}
+
+// Welke grote kans laat je liggen? null, { soort: 'geld', geld } of { soort: 'productie', deel }.
+export function gemist(s) {
+  if (!s || s.uitkomst || s.dag < GEMIST_VANAF) return null;
+  const c = spelerVan(s);
+  const geld = c.voorraad[s.pack.rollen.geld] ?? 0;
+  if (projecten(c) < s.pack.model.max_bouw && geld >= STIL_GELD_BASIS + STIL_GELD_DAGEN * c.Y) return { soort: 'geld', geld: rond(geld) };
+  let top = 0;
+  for (let i = 0; i < s.landen.length; i++) if (i !== s.speler && s.landen[i].Y > top) top = s.landen[i].Y;
+  return top > 0 && c.Y < PRODUCTIE_ACHTER * top ? { soort: 'productie', deel: c.Y / top } : null;
+}
+
+// De kop van het kaartje bij zo'n kans.
+export function gemistKop(s, g) {
+  return g?.soort === 'geld' ? TEKST.geldStil(g.geld.toLocaleString('nl-NL'), s.pack.resIndex[s.pack.rollen.geld]?.icoon ?? '') : g ? TEKST.productieAchter : '';
+}
+
+const KANS_SOORTEN = { doorbraak: true, verbouw: true, stichten: true };
+export const isKans = (k) => !!KANS_SOORTEN[k?.soort];
+// Kan er nu echt iets? Een stap met een order; sparen en wachten tellen niet.
+export const isEcht = (k) => !!k && !k.geenOrder && k.soort !== 'spaar' && k.soort !== 'wacht';
+
 // De wijzer: tekorten, rem, kolonie, stilstaande bouwers en volle opslag, als stap met een order.
 function wijzerStappen(s, ctx, lijst, uit) {
   const ks = wijzerKandidaten(s, { ...ctx, lijst }, (k) => k.actie?.type === 'bouw' || k.actie?.type === 'zoalsthuis', 6);
@@ -454,6 +603,11 @@ export function kandidaten(s, ctx = {}) {
   landStap(s, a, uit);
   wijzerStappen(s, ctx, lijst, uit);
   groeiStap(s, lijst, uit);
+  doorbraakStap(s, uit);
+  verbouwStap(s, lijst, uit);
+  stichtStap(s, lijst, uit);
+  // C24: ligt er veel geld stil, dan komen de stappen die het gebruiken eerder.
+  if (gemist(s)?.soort === 'geld') for (let i = 0; i < uit.length; i++) if (isKans(uit[i])) uit[i].voorrang = VOORRANG[uit[i].soort] + GEMIST_EXTRA;
   // Review: ook als er niets kan, staat er een stap (eerst stond dan "Je bouwers zijn druk bezig", ook als ze stilstonden).
   if (projecten(spelerVan(s)) >= s.pack.model.max_bouw || !uit.length) wachtStap(s, uit, lijst);
   // Dubbel (zelfde gebouw of zelfde sleutel): de eerste wint.
@@ -660,8 +814,11 @@ export function kiesOrders(s, opt = {}) {
   return o ? [o] : [];
 }
 
-// Hoe staat het ? erbij: 'grijs' (voor of gelijk), 'goud' (achter) of 'gevaar'.
-export function stand(s) {
-  const e = achterstand(s).ernst;
-  return e === 'gevaar' ? 'gevaar' : e === 'achter' ? 'goud' : 'grijs';
+// Hoe staat het ? erbij: 'grijs' (voor of gelijk), 'goud' (achter, of een grote gemiste kans waar nu een stap voor is)
+// of 'gevaar'.
+export function stand(s, ctx = {}) {
+  const e = (ctx.achterstand ?? achterstand(s)).ernst;
+  if (e === 'gevaar') return 'gevaar';
+  if (e === 'achter') return 'goud';
+  return gemist(s) && (ctx.kandidaten ?? kandidaten(s, ctx)).some(isEcht) ? 'goud' : 'grijs';
 }

@@ -807,7 +807,7 @@ function aiLegerLand(state, c) {
 }
 
 // Water naast een onbewoond vakje dat een schip vanaf 'van' echt kan bereiken (zelfde zoektocht als beweegEenheden).
-function eilandBereikbaar(state, landIdx, van, eiland, type) {
+export function eilandBereikbaar(state, landIdx, van, eiland, type) {
   const kandidaten = waterKandidaten(state, eiland);
   for (const k of kandidaten.slice(0, 6)) if (zoekPad(state, landIdx, van, k.i, type)) return true;
   return false;

@@ -28,7 +28,7 @@
     "id": "navigatie", "naam": "Navigatie & tech", "rol": "tech", "icoon": "🧭", "kleur": "#8fb8ff",
     "start": 0, "opslag_max": 300,
     "vol_waarschuwing": true,
-    "advies": "Navigatietech versnelt je technologiegroei; volle opslag is verspilling."
+    "advies": "Navigatietech versnelt je technologiegroei; gebruik het zodra je opslag vol raakt."
   },
   {
     "id": "stabiliteit", "naam": "Stabiliteit", "rol": "stabiliteit", "icoon": "⚖", "kleur": "#d6a2e8",

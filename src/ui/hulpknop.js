@@ -8,7 +8,7 @@
 // doelbalk.gaNaar (geen eigen navigatie). Gebeurtenis op window: 'hulp' { sleutel, soort, actie: 'open'|'doe'|'weg' }.
 
 import * as onderpaneelStd from './onderpaneel.js';
-import { kandidaten, schat, zetUitkomst, rangschik, kies as kiesSync, aftelling, potjeVan, TEKST as REKEN_TEKST, VOORUIT_DAGEN } from './hulpreken.js';
+import { kandidaten, schat, zetUitkomst, rangschik, kies as kiesSync, aftelling, potjeVan, TEKST as REKEN_TEKST, VOORUIT_DAGEN, gemist, gemistKop, isKans, stand as standVan } from './hulpreken.js';
 import { achterstand } from '../engine/bijsturing.js';
 import { toestand } from './evenwicht.js';
 
@@ -21,6 +21,8 @@ export const GEEN_WORKER_BUDGET_MS = 400; // zonder worker: zo lang op de hoofdt
 export const GEEN_WORKER_MAX = 3;         // ... en zoveel kandidaten
 export const GEEN_WORKER_DAGEN = 30;      // ... en zo ver vooruit (review: één stap van 60 dagen kost soms al een seconde)
 export const STAND_ELKE_MS = 1000;        // zo vaak kijkt de knop of hij moet oplichten
+export const KANS_RUST_DAGEN = 60;        // C24: een kans die je zag, geeft zo lang geen stip meer
+export const STAND_MIN_MS = 5000;         // C24: goud blijft minstens zo lang, zodat het ? niet knippert rond een grens
 export const KLAAR_MS = 90000;            // een order binnen zoveel tijd na Doe het telt als "de stap gedaan"
 
 export const TEKST = {
@@ -32,6 +34,7 @@ export const TEKST = {
   goedKop: 'Je staat er goed voor. Volgende kans:',
   achterKop: 'Zo kom je terug:',
   gevaarKop: 'Let op!',
+  kansKop: 'Een nieuwe kans:',
   goedZo: 'Goed zo. Tik weer op ? voor de volgende stap.',
   replay: 'In een replay kijk je alleen.',
 };
@@ -78,6 +81,7 @@ export function maakHulpknop(api) {
     keuze: null,             // { lijst, i, ernst, aftelling, rekenen, getoond } op het open kaartje
     gedaan: null,            // { sleutel, soort, type, tot } na Doe het, voor de toast
     tikken: 0, laatsteTikken: [],
+    kans: null, kansGezien: {}, goudSinds: 0, // C24: de kans achter de groene stip, en wat je al zag (sleutel -> dag)
   };
 
   // ---------- de worker ----------
@@ -160,12 +164,24 @@ export function maakHulpknop(api) {
     return rangschik(ks).slice(0, 3);
   }
 
+  // De kans vooraan, zonder dubbele stappen, hoogstens drie.
+  function voorop(lijst, sleutel) {
+    if (!sleutel) return lijst;
+    const gezien = new Set();
+    // Is de stap intussen doorgerekend, neem dan die versie.
+    const eerste = lijst.find((k) => k.sleutel === sleutel && k.gerekend) ?? lijst.find((k) => k.sleutel === sleutel);
+    return [eerste, ...lijst].filter((k) => k && !gezien.has(k.sleutel) && gezien.add(k.sleutel)).slice(0, 3);
+  }
+
   function vul(keuze) {
     const k = keuze.lijst[keuze.i];
     const s = ui.state;
     const kop = kaart.querySelector('.hk-kop');
     const dringend = k && (k.soort === 'gevaar' || k.soort === 'tekort-rood');
-    const kopTekst = h.stand === 'gevaar' ? TEKST.gevaarKop : h.stand === 'goud' ? TEKST.achterKop : dringend ? '' : TEKST.goedKop;
+    // De kop over stil geld past niet bij een land overhalen als je ook echt achter ligt.
+    const over = (k?.soort === 'land' || k?.soort === 'aansluiting') && keuze.ernst === 'achter';
+    const g = h.stand === 'goud' && s && !over ? gemist(s) : null;
+    const kopTekst = h.stand === 'gevaar' ? TEKST.gevaarKop : g ? gemistKop(s, g) : h.stand === 'goud' ? TEKST.achterKop : isKans(k) ? TEKST.kansKop : dringend ? '' : TEKST.goedKop;
     kop.textContent = kopTekst;
     kop.hidden = !kopTekst;
     kaart.dataset.stand = h.stand;
@@ -181,6 +197,7 @@ export function maakHulpknop(api) {
     doe.title = s?.replay ? TEKST.replay : '';
     kaart.querySelector('.hk-ander').hidden = keuze.lijst.length < 2;
     if (k) api.wijzer?.doorHulpGetoond?.(k.sleutel);
+    if (isKans(k) && s) { h.kansGezien[k.sleutel] = s.dag; if (h.kans === k.sleutel) zetKans(null); }
   }
 
   function open() {
@@ -191,6 +208,12 @@ export function maakHulpknop(api) {
     const vers = h.antwoord && h.antwoord.potje === potjeVan(s) && s.dag >= h.antwoord.dag && s.dag - h.antwoord.dag <= VERS_DAGEN;
     const oud = h.antwoord && h.antwoord.potje === potjeVan(s) && s.dag >= h.antwoord.dag;
     const keuze = { lijst: lijstVoor(s, oud ? h.antwoord : null), i: 0, ernst: a.ernst, aftelling: aftelling(s, a), rekenen: !oud, getoond: false, t0 };
+    // C24: achter de groene stip zit één kans; die staat dan vooraan. Nooit bij gevaar of achterstand: dan gaat de redding voor.
+    if (h.kans && h.stand === 'grijs' && a.ernst !== 'gevaar') {
+      const kans = kandidaten(s, { ...ctxVan(), lijst: toestand(s) }).find((k) => k.sleutel === h.kans);
+      if (kans) keuze.vast = kans.sleutel;
+      if (kans) keuze.lijst = voorop(schat([kans]).concat(keuze.lijst), keuze.vast);
+    }
     h.keuze = keuze;
     onderpaneel.open('hulp', sluitStil);
     const toon = () => { if (h.keuze !== keuze || keuze.getoond) return; keuze.getoond = true; kaart.hidden = false; vul(keuze); keuze.msTotKaart = nu() - t0; };
@@ -208,7 +231,7 @@ export function maakHulpknop(api) {
         if (keuze.getoond && oud) {
           // Stil verversen: dezelfde stappen blijven staan, alleen regel 3 krijgt de nieuwe berekening.
           for (const k of keuze.lijst) { const n = nieuw.find((x) => x.sleutel === k.sleutel); if (n) { k.regel3 = n.regel3; k.gerekend = n.gerekend; } }
-        } else keuze.lijst = nieuw.length ? nieuw : keuze.lijst;
+        } else keuze.lijst = nieuw.length ? voorop(keuze.vast ? keuze.lijst.slice(0, 1).concat(nieuw) : nieuw, keuze.vast) : keuze.lijst;
         keuze.rekenen = false;
         keuze.veranderd = eerst !== keuze.lijst[0]?.sleutel;
         if (!keuze.getoond) toon(); else vul(keuze);
@@ -275,6 +298,12 @@ export function maakHulpknop(api) {
     } else if (d.type === 'knop') {
       api.doelbalk?.gaNaar({ tab: d.tab, knop: d.knop });
       gloei(d.knop);
+    } else if (d.type === 'tegel') { // C24: het paneel van een gebouw, met de verbouwknop
+      api.openTegel?.(d.tegel);
+      gloei(d.knop);
+    } else if (d.type === 'kolonie') { // C24: het vel "Onbewoond land"
+      api.openKolonie?.(d.tegel);
+      gloei(d.knop);
     } else if (d.type === 'zoalsthuis') {
       api.wijzer?.voerUit?.({ actie: { type: 'zoalsthuis' }, gebied: d.gebied, tegel: d.tegel });
     }
@@ -329,6 +358,13 @@ export function maakHulpknop(api) {
     }
   }
 
+  // C24: een groene stip op het ?: er is een kans die je nog niet zag (doorbraak, verbouwing, kolonie).
+  function zetKans(sleutel) {
+    h.kans = sleutel;
+    knop.classList.toggle('kans', !!sleutel);
+    knop.setAttribute('aria-label', sleutel ? `${TEKST.knop} Er is een nieuwe kans.` : TEKST.knop);
+  }
+
   // Direct boven de kaartknoppen (+ − ⌂ ⤢), rechts uitgelijnd; schuift mee als de lade de kaartknoppen omhoog duwt.
   function plaats() {
     const kk = wrap.querySelector('.kaart-knoppen');
@@ -352,6 +388,8 @@ export function maakHulpknop(api) {
       stopGloedStand();
       if (h.keuze) sluit();
       zetStand('grijs');
+      h.kansGezien = {};
+      zetKans(null);
     }
     knop.hidden = !s || !!s.uitkomst || !!$('#spel')?.hidden;
     if (h.keuze && s?.uitkomst) sluit(); // review: het potje is voorbij, dan geen stap meer
@@ -359,8 +397,11 @@ export function maakHulpknop(api) {
     if (!s || knop.hidden) return;
     if (t - h.standTick < STAND_ELKE_MS) return;
     h.standTick = t;
-    const e = achterstand(s).ernst;
-    zetStand(e === 'gevaar' ? 'gevaar' : e === 'achter' ? 'goud' : 'grijs');
+    const ks = kandidaten(s, { ...ctxVan(), lijst: toestand(s) });
+    const wil = standVan(s, { kandidaten: ks });
+    if (wil !== 'grijs') h.goudSinds = t;
+    if (wil !== 'grijs' || t - h.goudSinds >= STAND_MIN_MS) zetStand(wil);
+    if (!h.keuze) zetKans(s.replay || h.stand !== 'grijs' ? null : ks.find((k) => isKans(k) && !(s.dag - (h.kansGezien[k.sleutel] ?? -Infinity) < KANS_RUST_DAGEN))?.sleutel ?? null);
     // Licht het ? op, dan rekent de worker om de VOORUIT_ELKE_DAGEN dagen vooruit, zodat een tik meteen antwoord heeft.
     if (h.stand !== 'grijs' && !h.keuze && !h.wacht && !s.replay && (h.achterDag == null || s.dag - h.achterDag >= VOORUIT_ELKE_DAGEN || s.dag < h.achterDag)) {
       h.achterDag = s.dag;

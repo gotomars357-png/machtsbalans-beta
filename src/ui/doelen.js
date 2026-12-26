@@ -12,6 +12,7 @@ import { mediaStatus, overnameStatus } from '../engine/media.js';
 import { brandhaardenVan, brandhaardSoort, dagenOver, goedkoopsteActie } from '../engine/brandhaarden.js';
 import { actieveVerbouw } from '../engine/verbouw.js';
 import { toestand } from './evenwicht.js'; // C18b: de rem-regel in kiesDoel
+import { PRIO } from './regie.js';
 
 const KIES_INTERVAL = 3000; // zo vaak mag de balk naar een ander doel springen
 const VERNIEUW = 700; // voortgang en "bijna klaar" vaker bijwerken
@@ -650,6 +651,17 @@ export function maakDoelen(api) {
   // Het staat los van #toasts, anders drukken de meldingen van dezelfde frame het meteen weg (daar blijven er maar 4).
   function toonSessie(titel, sub, regels) {
     if (!regels.length) return;
+    if (!api.regie) { zetSessie(titel, sub, regels); return; }
+    // C24: op zijn beurt, en nooit achter een venster of onderpaneel.
+    let el = null;
+    api.regie.leg({
+      naam: 'sessie', prio: PRIO.sessie, houdbaar: 20000,
+      kan: () => (!el || el.isConnected) && !ui.modal && !document.body.dataset.onderpaneel && !ui.state?.uitkomst,
+      toon: () => { el = zetSessie(titel, sub, regels); }, weg: () => { const e = el; el = null; e?.remove(); }, terug: true,
+    });
+  }
+
+  function zetSessie(titel, sub, regels) {
     st.kaart?.remove();
     const el = document.createElement('div');
     el.className = 'toast goed sessiekaart';
@@ -662,6 +674,7 @@ export function maakDoelen(api) {
     let tijd = setTimeout(() => el.remove(), SESSIE_TOON);
     el.onmouseenter = () => clearTimeout(tijd);
     el.onmouseleave = () => { tijd = setTimeout(() => el.remove(), 3000); };
+    return el;
   }
 
   // Net boven de stapel meldingen, die van onderaf groeit.

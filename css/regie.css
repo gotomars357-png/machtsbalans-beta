@@ -1,0 +1,19 @@
+/* ---------- C24 Eén stem: één bericht tegelijk op de kaart (src/ui/regie.js) ---------- */
+
+/* Tijdens de rondleiding of een tip staat een melding als regel in dat kaartje, niet als los tweede kaartje. */
+body[data-regie-vast="tutorial"] #toasts,
+body:has(#tutorial:not([hidden])) :is(#toasts, #krant-kaart, #momentum-kaart, #wijzer, .sessiekaart) { display: none; }
+.tut-melding { margin-top: 6px; padding: 5px 0 0 9px; border-top: 1px solid var(--lijn); font-size: 12.5px; line-height: 1.3; cursor: pointer;
+  position: relative; animation: inkomen .25s ease; }
+.tut-melding::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--info); }
+.tut-melding.goed::before { background: var(--goed); }
+.tut-melding.slecht::before { background: var(--slecht); }
+.tut-melding.fase::before { background: var(--accent); }
+
+/* Tik je iets aan terwijl het pauzekaartje er staat, dan staat het antwoord daar heel even voor in de plaats. */
+body.regie-antwoord .bw-kaartje { display: none; }
+
+/* Een melding die niet meer aan de beurt kwam: een stip bij Log, waar hij in staat. */
+#tabs button.log-nieuw { position: relative; }
+#tabs button.log-nieuw::after { content: ''; position: absolute; top: 6px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .tut-melding { animation: none; } }

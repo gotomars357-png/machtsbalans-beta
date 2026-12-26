@@ -6,6 +6,8 @@
 // maakKrant voegt het uitgavebeleid en de weergave toe: een kaartje linksonder dat 8 s blijft staan en het spel
 // nooit pauzeert, en een editie als venster na één tik.
 
+import { PRIO } from './regie.js';
+
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESC[c]);
 
@@ -357,7 +359,15 @@ export function maakKrant(opties = {}) {
   const startVrij = opties.startVrij ?? (() => true);
 
   function verberg() {
-    if (k.getoond) { k.getoond = null; verbergKaart(); }
+    if (k.getoond) { k.getoond = null; verbergKaart(); opties.regie?.laat('krant'); }
+  }
+  // C24: iets belangrijkers komt ervoor in de plaats. Stond de krant er maar kort, dan telt hij als ongelezen.
+  function verdrongen() {
+    const e = k.getoond;
+    if (!e) return;
+    k.getoond = null;
+    verbergKaart();
+    if (k.tickNu - k.getoondOp < KRANT_BELEID.kaartDuur / 2) { e.gelezen = false; stil(e); }
   }
 
   function kaartHtml(e) {
@@ -415,8 +425,16 @@ export function maakKrant(opties = {}) {
       if (!start && s.dag - e.dag > 30) { k.wachtend = null; stil(e); }
       return false;
     }
+    if (nu - k.laatsteKaart < KRANT_BELEID.minEchteTijd) { k.wachtend = null; stil(e); return false; }
+    if (opties.regie) {
+      // C24: over een nieuwe fase, doorbraak of kolonie kwam al een melding; de editie staat dan ongelezen in het logboek.
+      if (['fase', 'doorbraak', 'kolonie'].includes(e.soorten[0]) && opties.regie.gezien(e.soorten[0])) { k.wachtend = null; stil(e); return false; }
+      if (!opties.regie.pak('krant', PRIO.krant, verdrongen)) {
+        if (s.dag - e.dag > 30) { k.wachtend = null; stil(e); }
+        return false;
+      }
+    }
     k.wachtend = null;
-    if (nu - k.laatsteKaart < KRANT_BELEID.minEchteTijd) { stil(e); return false; }
     k.laatsteKaart = nu;
     k.getoond = e;
     k.getoondOp = nu;
@@ -456,6 +474,7 @@ export function maakKrant(opties = {}) {
   }
 
   function tick(state, nu) {
+    k.tickNu = nu;
     if (state !== k.state) reset(state, nu);
     if (k.getoond && (nu - k.getoondOp >= KRANT_BELEID.kaartDuur || !magTonen())) verberg();
     if (state.dag !== k.vorige.dag || (!!state.uitkomst && !k.vorige.uitkomst)) {

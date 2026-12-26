@@ -726,7 +726,7 @@ export function maakEvenwicht(api) {
     const opl = oplossers(s, item.r, AANBEVOLEN_MAX, lijst);
     if (opl.length) {
       const omzetten = opl.some((o) => o.soort === 'omzetten');
-      h += `<h4 class="ev-h">${omzetten ? 'Zet het om in groei' : item.niveau === 'rem' ? 'Zo groei je weer' : item.niveau === 'goud' ? 'Zo verspil je minder' : item.niveau === 'neutraal' ? 'Meer hiervan' : 'Dit lost het op'}</h4>`;
+      h += `<h4 class="ev-h">${omzetten ? 'Zet het om in groei' : item.niveau === 'rem' ? 'Zo groei je weer' : item.niveau === 'goud' ? (groeiAan(s) ? 'Dit levert meer op' : 'Zo verspil je minder') : item.niveau === 'neutraal' ? 'Meer hiervan' : 'Dit lost het op'}</h4>`;
       for (const o of opl) h += oplosserHtml(s, item, o);
     }
     const tip = item.r === R.geld && item.niveau === 'rem' ? '' : item.r === R.geld ? TERUGVAL.geld_tip : item.r === R.stabiliteit ? TERUGVAL.stab_tip : item.niveau === 'rem' ? TERUGVAL.rem_tip

@@ -17,6 +17,8 @@
   background: var(--slecht, #e05a4f); border: 2px solid rgba(13,20,28,.95); display: none; }
 .hulpknop.stand-gevaar .hk-stip { display: block; }
 .hulpknop.knipper { animation: hk-knipper .5s ease-in-out 3; }
+/* C24: een groene stip: er is een kans die je nog niet zag. Bij gevaar gaat de rode stip voor. */
+.hulpknop.kans:not(.stand-gevaar) .hk-stip { display: block; background: var(--goed); }
 @keyframes hk-knipper { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.15); filter: brightness(1.35); } }
 
 /* Het kaartje: onderpaneel 'hulp'. Geen grijze laag, de kaart en het tempo lopen door. Desktop: linksonder op de kaart. */

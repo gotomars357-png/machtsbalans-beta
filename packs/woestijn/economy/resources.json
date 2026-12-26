@@ -28,7 +28,7 @@
     "id": "zonnetech", "naam": "Zonnetech & optiek", "rol": "tech", "icoon": "🔆", "kleur": "#8fb8ff",
     "start": 0, "opslag_max": 300,
     "vol_waarschuwing": true,
-    "advies": "Zonnetech versnelt opslag, ontzilting en je technologiefactor; volle opslag is verspilling."
+    "advies": "Zonnetech versnelt opslag, ontzilting en je technologiefactor; gebruik het zodra je opslag vol raakt."
   },
   {
     "id": "stabiliteit", "naam": "Stabiliteit", "rol": "stabiliteit", "icoon": "⚖", "kleur": "#d6a2e8",

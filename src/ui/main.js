@@ -26,6 +26,7 @@ import { maakKrant } from './krant.js';
 import { verkeerBlok } from './verkeerblok.js';
 import { pingVoorMelding, svgVan } from './pings.js';
 import * as onderpaneel from './onderpaneel.js';
+import { startRegie, onderwerpVan, leestijd, PRIO } from './regie.js'; // C24: één bericht tegelijk op de kaart
 import { maakEvenwicht, actieveVerbouw, toestand as evenwichtToestand } from './evenwicht.js';
 import { maakBouwfeedback, bouwKaartGegevens, naBouwenStukken } from './bouwfeedback.js'; // C16c: kaartgegevens uit evenwicht.bouwKaartData (c16a)
 import { meldOrder, meldBouwlade, zetBron as zetOrderBron } from './ordersignaal.js'; // C16b: 'order', 'bouwfeedback' en 'bouwlade' op window
@@ -74,7 +75,9 @@ const ui = {
 // De Krant (C14): kaartje linksonder bij grote momenten, archief bovenaan het logboek. Nooit achter een venster,
 // het contextpaneel of de voertuigkaart, en de start-editie pas na de eerste tutorialstap (of na 20 s).
 const zichtbaar = (sel) => { const el = document.querySelector(sel); return !!el && !el.hidden; };
+const regie = startRegie();
 const krant = maakKrant({
+  regie,
   openModal: (html, bind) => openModal(html, bind),
   sluitModal: () => sluitModal(),
   magTonen: () => !ui.modal && !zichtbaar('#context') && !zichtbaar('#voertuig') && !onderpaneel.huidig() && !document.body.classList.contains('hk-gloed-actief') && !zichtbaar('#legerbalk'),
@@ -447,6 +450,8 @@ function zorgVoorKaart() {
 
 function activeerSpel(pack, state, raster, { replay = null, geladen = null, voorWarm = null, opties = {} } = {}) {
   ui.state = state;
+  regie.leeg();
+  document.querySelector('#tabs [data-tab="log"]')?.classList.remove('log-nieuw');
   krant.reset(ui.state, performance.now());
   ui.autoDag = null; // nieuwe of geladen partij: de autosave-teller begint opnieuw
   startSessie();
@@ -592,7 +597,7 @@ function frame(now) {
     }
     if (s.pendingEvent && !s.replay && !ui.modal) toonEvent();
     if (s.uitkomst && !ui.eindGetoond && !ui.modal) toonEinde();
-    for (const m of s.meldingen.splice(0)) toast(m.tekst, m.soort, ui.kaart?.levend ? pingVoorMelding(ui.state, ui.kaart.levend.pings, m, ui.kaart.echtNu ?? 0) : null);
+    for (const m of s.meldingen.splice(0)) spelMelding(m.tekst, m.soort, ui.kaart?.levend ? pingVoorMelding(ui.state, ui.kaart.levend.pings, m, ui.kaart.echtNu ?? 0) : null);
     krant.tick(s, now);
     for (const d of bijsturingWissels(s, (ui.bijsturing ??= {}))) window.dispatchEvent(new CustomEvent('bijsturing', { detail: d })); // C18c
     tutorialTick(now);
@@ -718,6 +723,7 @@ function selecteer(idx) {
 function zetTab(t) {
   if (t !== ui.tab) legerbalk?.stopDoel(); // C21a: een tabwissel stopt de doelmodus
   ui.tab = t;
+  if (t === 'log') document.querySelector('#tabs [data-tab="log"]')?.classList.remove('log-nieuw'); // C24
   leren.tab(t);
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('actief', b.dataset.tab === t);
   for (const p of document.querySelectorAll('[data-paneel]')) p.hidden = p.dataset.paneel !== t;
@@ -1056,6 +1062,18 @@ function klikOpKaart(idx, t, x, y) {
   if (isAanraak() && !s.replay && isOnbewoond(s, t)) { selecteer(-1); kolonievel?.open(t); return; }
   kolonievel?.sluit();
   selecteer(idx);
+}
+
+// C24: het ? opent het paneel van een eigen gebouw (verbouwen), met de camera erboven.
+function openTegel(t) {
+  const tg = ui.state?.pack.geo.tegels[t];
+  if (!tg || !ui.kaart) return;
+  ui.kaart.vliegNaar(tg.x, tg.y, Math.max(ui.kaart.zoom, 3.5));
+  const w = $('#kaart-wrap');
+  if (TELEFOON.matches) w.scrollIntoView({ block: 'start' });
+  ui.context = { t, x: w.clientWidth / 2, y: w.clientHeight / 4 };
+  ui.dirty = true;
+  renderUI();
 }
 
 function sluitContext() {
@@ -2082,6 +2100,7 @@ function naarStart() {
   bewaren.stopHervat(); // C17a: de volgende opstart begint op het startscherm
   stopTutorial(false);
   if (leren.afhaak(ui.state, naarStart)) return; // C16d: eerst "Waarom stop je nu?"; een antwoord roept naarStart opnieuw aan
+  regie.leeg(); // C24: geen meldingen uit dit potje op het startscherm
   scenariobalk.verberg();
   ui.state = null;
   $('#spel').hidden = true;
@@ -2437,6 +2456,8 @@ function tipsTick(now) {
   const packId = ui.state.pack.meta.id;
   for (const tip of T.lijst) {
     if ((rust && !tip.dringend) || tipGezien(packId, tip.id) || !tipMoment(tip)) continue;
+    // C24: op zijn beurt, niet over een ander bericht heen. Mag het nu niet, dan vraagt hij het straks opnieuw.
+    if (!tip.dringend && !regie.pak('tip', PRIO.tip, null)) continue;
     startTip(tip);
     return;
   }
@@ -2490,9 +2511,29 @@ function renderTutorial(forceer) {
 // ---------- meldingen ----------
 
 // C15b: met een ping (pingVoorMelding in pings.js) krijgt de toast een speldje en brengt een tik je naar de plek; zonder
-// ping sluit een tik hem. Op een smal scherm staan er hooguit 2 tegelijk, korter.
-function toast(tekst, soort = 'info', ping = null) {
-  const box = $('#toasts');
+// ping sluit een tik hem.
+//
+// C24: de regisseur (regie.js) bepaalt wanneer een melding op de kaart komt. toast() is een antwoord op wat de speler
+// doet en komt meteen; spelMelding() is nieuws uit het spel en wacht op zijn beurt.
+function toast(tekst, soort = 'info', ping = null, opt = {}) {
+  const smal = window.matchMedia('(max-width: 600px)').matches;
+  const el = maakToast(tekst, soort, ping);
+  regie.leg({
+    naam: 'toast', soort, prio: PRIO.antwoord, antwoord: true, houdbaar: 8000,
+    duur: soort === 'fase' ? 9000 : leestijd(tekst, smal ? 4000 : 5000), ...opt,
+    toon: () => $('#toasts').replaceChildren(el), weg: () => el.remove(),
+  });
+}
+
+function spelMelding(tekst, soort = 'info', ping = null) {
+  toast(tekst, soort, ping, {
+    antwoord: false, prio: PRIO[soort] ?? PRIO.info, herhaal: String(tekst).replace(/\d[\d.,]*/g, '#'), onderwerp: onderwerpVan(tekst, soort),
+    houdbaar: soort === 'slecht' || soort === 'fase' ? 12000 : 6000,
+    vervallen: () => { if (ui.tab !== 'log') document.querySelector('#tabs [data-tab="log"]')?.classList.add('log-nieuw'); },
+  });
+}
+
+function maakToast(tekst, soort, ping) {
   const el = document.createElement('div');
   el.className = `toast ${soort}`;
   el.dataset.soort = soort;
@@ -2507,26 +2548,24 @@ function toast(tekst, soort = 'info', ping = null) {
   const tik = () => {
     if (ping && ui.kaart?.levend) ui.kaart.levend.vlieg(ping, ui.kaart);
     el.remove();
+    regie.laat('toast');
   };
   el.addEventListener('click', tik);
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tik(); } });
-  box.prepend(el);
-  const smal = window.matchMedia('(max-width: 600px)').matches;
-  while (box.children.length > (smal ? 2 : 4)) box.lastChild.remove();
-  setTimeout(() => el.remove(), soort === 'fase' ? 9000 : smal ? 4000 : 5000);
+  return el;
 }
 
 // Doelbalk, bijna klaar en sessie-overzicht (src/ui/doelen.js): leest alleen, geeft geen orders.
-const doelbalk = maakDoelen({ ui, zetTab, selecteer });
+const doelbalk = maakDoelen({ ui, zetTab, selecteer, regie });
 const scenariobalk = maakScenarioBalk({ ui });
-const wijzer = maakWijzer({ ui, bouwlade, gebieden, evenwicht, doelbalk, startBouwModus, zetTab }); // C17b
-const hulpknop = maakHulpknop({ ui, wijzer, doelbalk, evenwicht, bouwlade, gebieden, krant, zetTab, selecteer, onderpaneel, toast: (...a) => toast(...a) }); // C18b
+const wijzer = maakWijzer({ ui, regie, bouwlade, gebieden, evenwicht, doelbalk, startBouwModus, zetTab }); // C17b
+const hulpknop = maakHulpknop({ ui, wijzer, doelbalk, evenwicht, bouwlade, gebieden, krant, zetTab, selecteer, onderpaneel, regie, openTegel, openKolonie: (t) => { const tg = ui.state?.pack.geo.tegels[t]; if (!tg) return; sluitContext(); ui.kaart?.vliegNaar(tg.x, tg.y, Math.max(ui.kaart.zoom, 2.5)); kolonievel?.open(t); }, toast: (t, soort) => toast(t, soort, null, { antwoord: false, prio: PRIO.hulp, houdbaar: 10000 }) }); // C18b
 doelbalk.zetHulpAdvies(() => hulpknop?.aanrader?.() ?? null);
-const momentum = maakMomentum({ ui, onderpaneel, doelbalk });
+const momentum = maakMomentum({ ui, onderpaneel, doelbalk, regie });
 maakBouwfeedback(ui, { toast }); // C16c: toast, zwevend label en camera na elke geslaagde bouwopdracht
 
 // Handig bij playtests en debuggen vanuit de console.
-window.machtsbalans = { ui, sim, krant, bewaren, gebieden, wijzer, momentum };
+window.machtsbalans = { ui, sim, krant, bewaren, gebieden, wijzer, momentum, regie };
 
 // Installeerbare webapp: de service worker houdt het spel offline speelbaar.
 if ('serviceWorker' in navigator && window.isSecureContext) {

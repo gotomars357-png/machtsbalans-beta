@@ -2,6 +2,8 @@
 // Een nieuw paneel openen sluit het vorige via de callback die dat paneel bij openen opgaf.
 // Zet document.body.dataset.onderpaneel, zodat CSS (krant, sessiekaart) kan wijken.
 
+const body = () => globalThis.document?.body ?? null; // in node (tests) is er geen pagina
+
 let huidigNaam = null;
 let huidigSluit = null;
 
@@ -14,7 +16,8 @@ export function open(naam, bijSluiten = null) {
   }
   huidigNaam = naam;
   huidigSluit = bijSluiten;
-  document.body.dataset.onderpaneel = naam;
+  const b = body();
+  if (b) b.dataset.onderpaneel = naam;
 }
 
 // Meld dat paneel `naam` dicht is. Doet niets als een ander paneel intussen open staat.
@@ -22,7 +25,8 @@ export function sluit(naam) {
   if (huidigNaam !== naam) return;
   huidigNaam = null;
   huidigSluit = null;
-  delete document.body.dataset.onderpaneel;
+  const b = body();
+  if (b) delete b.dataset.onderpaneel;
 }
 
 export function huidig() {
