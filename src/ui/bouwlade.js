@@ -11,6 +11,7 @@
 import * as sim from '../engine/sim.js';
 import { bouwKaartData, oplossers, ergste, toestand, effectVan, getal, teken, actieveVerbouw, AANBEVOLEN_MAX } from './evenwicht.js';
 import { meldBouwlade } from './ordersignaal.js';
+import { bijEilanden, isHaven, eilandhavensAan } from '../engine/leger.js';
 import * as onderpaneel from './onderpaneel.js';
 import { gebiedVan, gebiedCentra } from '../engine/gebieden.js'; // C17c: bouwen in het gebied dat je bekijkt
 import { gebiedNaam, isKolonie, TEKST as GEBIED_TEKST } from './gebieden.js';
@@ -41,6 +42,8 @@ export const TEKST = {
   ver: 'ver van hoofdstad of depot',
   grond: 'minder geschikte grond',
   goedeGrond: 'goede grond',
+  bijEilanden: 'bij de eilanden',
+  zonderEiland: 'geen eilanden bereikbaar', // C25
   bouwenIn: 'Bouwen in:',                            // C17c
   geenPlekIn: (naam) => `Geen plek meer in ${naam}`,
   wachtrij: (naam, n) => `Wachtrij ${naam}: ${n} te gaan`,
@@ -153,8 +156,12 @@ export function plaatsStatus(s, gebouwId, tegel) {
   if (bonus < 1) waarom = TEKST.grond;
   else if (rend < bonus - 1e-9) waarom = TEKST.ver;
   else if (bonus > 1) waarom = TEKST.goedeGrond;
-  const niveau = rend < ORANJE_RENDEMENT ? 'oranje' : 'groen';
-  const zin = [p === 100 && !waarom ? TEKST.vol : TEKST.rendement(p, waarom), effect].filter(Boolean).join(' · ');
+  const haven = isHaven(s, gebouwId);
+  const leeg = haven && !bijEilanden(s, tegel);
+  // Waarom juist hier? Alleen als je land ook kust zonder eilanden heeft.
+  const eiland = haven && !leeg && eilandhavensAan(s) && s.landTegels[s.speler].some((t) => s.pack.geo.tegels[t].terrein === 'kust' && !bijEilanden(s, t));
+  const niveau = leeg || rend < ORANJE_RENDEMENT ? 'oranje' : 'groen';
+  const zin = [leeg ? TEKST.zonderEiland : eiland ? TEKST.bijEilanden : '', p === 100 && !waarom ? TEKST.vol : TEKST.rendement(p, waarom), effect].filter(Boolean).join(' · ');
   return { ok: true, niveau, zin, rendement: rend, effect };
 }
 

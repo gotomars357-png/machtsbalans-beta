@@ -1225,7 +1225,7 @@ export class KaartView {
       c.strokeRect(x - T / 2, y - T / 2, T, T);
       if (st?.ok) {
         const r = st.rendement;
-        c.fillStyle = r >= 0.99 ? 'rgba(95,211,141,0.32)' : r >= 0.7 ? 'rgba(240,180,41,0.32)' : 'rgba(242,112,106,0.28)';
+        c.fillStyle = r >= 0.99 && !st.zonderEiland ? 'rgba(95,211,141,0.32)' : r >= 0.7 ? 'rgba(240,180,41,0.32)' : 'rgba(242,112,106,0.28)';
         c.fillRect(x - T / 2 + 1, y - T / 2 + 1, T - 2, T - 2);
       }
     }

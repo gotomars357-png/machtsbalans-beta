@@ -158,6 +158,65 @@ function kanWaterBereiken(geo, van, naar) {
   return false;
 }
 
+// C25: niet elk water heeft onbewoond land. In Koude Front liggen alle eilanden in de binnenzee en is de buitenzee leeg.
+// Per water (vast per geo): ligt er onbewoond land aan? Een wereld zonder onbewoond land kent dit verschil niet.
+const ZEE = new WeakMap();
+function eilandWater(state) {
+  const geo = state.pack.geo;
+  let zee = ZEE.get(geo);
+  if (zee) return zee;
+  const comp = waterComp(geo);
+  zee = new Uint8Array(comp.length + 1);
+  for (let i = 0; i < geo.onbewoond.length; i++) {
+    const w = waterKandidaten(state, geo.onbewoond[i]);
+    for (let j = 0; j < w.length && j < 6; j++) zee[comp[w[j].i]] = 1;
+  }
+  if (!geo.onbewoond.length) zee.fill(1, 1);
+  ZEE.set(geo, zee);
+  return zee;
+}
+
+// Ligt dit vakje aan een water met onbewoond land?
+export function bijEilanden(state, t) {
+  const geo = state.pack.geo;
+  const comp = waterComp(geo);
+  const zee = eilandWater(state);
+  if (zee[comp[t]]) return true;
+  const b = buurTegels(geo, t);
+  for (let i = 0; i < b.length; i++) if (zee[comp[b[i][0]]]) return true;
+  return false;
+}
+
+// Ligt er water direct naast dit vakje? Alleen zo'n vakje kan een kolonistenschip echt in bezit nemen; restland achter
+// de kolonie van een ander niet.
+export function aanWater(state, t) {
+  return buurTegels(state.pack.geo, t).some(([n]) => state.eigenaar[n] === -1);
+}
+
+// Leidt dit gebouw kolonistenschepen op?
+export function isHaven(state, gebouwId) {
+  return state.pack.eenheden.some((e) => e.vaart && e.kolonist && e.gebouw === gebouwId);
+}
+
+// De regels van C25 gelden alleen in potjes die ermee begonnen zijn: een opslag speelt zijn orders opnieuw af.
+export function eilandhavensAan(state) { return state.instellingen?.eilandhavens === true; }
+
+export function heeftEilandhaven(state, c, gebouwId, metBouw = false) {
+  return c.plaatsingen.some((p) => p.g === gebouwId && bijEilanden(state, p.t))
+    || (metBouw && c.bouw.some((b) => b.gebouw === gebouwId && bijEilanden(state, b.tegel)));
+}
+
+// Waar verschijnt een nieuwe eenheid? Een kolonistenschip bij een haven aan een water met
+// onbewoond land, als je die hebt; verder bij toerbeurt. -1 = nergens.
+export function opleidPlek(state, c, e) {
+  let gebouwen = c.plaatsingen.filter((p) => p.g === e.gebouw);
+  if (e.vaart && e.kolonist && eilandhavensAan(state)) {
+    const zee = gebouwen.filter((p) => bijEilanden(state, p.t));
+    if (zee.length) gebouwen = zee;
+  }
+  return gebouwen.length ? gebouwen[c.training.length % gebouwen.length].t : -1;
+}
+
 // Herbruikbare A*-buffers (geen allocaties per zoekPad-aanroep, groeien zo nodig automatisch).
 let padN = 0, padStempel = 0;
 let padSt = new Int32Array(0);
@@ -341,6 +400,9 @@ export function trainStatus(state, landIdx, typeId) {
   if (!isOntgrendeld(state, 'leger')) return { ok: false, reden: 'Het leger komt vrij in een latere fase.' };
   if (!isOntgrendeld(state, e.id)) return { ok: false, reden: 'Nog niet beschikbaar in deze fase.' };
   if (!c.plaatsingen.some((p) => p.g === e.gebouw)) return { ok: false, reden: `Vraagt een ${state.pack.gebouwIndex[e.gebouw]?.naam.toLowerCase() ?? e.gebouw}.` };
+  if (e.kolonist && e.vaart && eilandhavensAan(state) && !heeftEilandhaven(state, c, e.gebouw)) {
+    return { ok: false, reden: state.pack.geo.onbewoond.some((i) => state.eigenaar[i] === -2) ? 'Vanaf je haven is geen onbewoond land te bereiken. Bouw er een aan het water met eilanden.' : 'Al het onbewoonde land is verdeeld.' };
+  }
   const aantal = state.eenheden.filter((u) => u.land === landIdx).length + c.training.length;
   if (aantal >= state.pack.model.max_eenheden) return { ok: false, reden: `Maximaal ${state.pack.model.max_eenheden} eenheden per land.` };
   if (c.training.length >= state.pack.model.max_training) return { ok: false, reden: `Maximaal ${state.pack.model.max_training} eenheden tegelijk in opleiding.` };
@@ -362,9 +424,7 @@ export function train(state, landIdx, typeId) {
   const e = eenheidType(state, typeId);
   const kosten = eenheidKosten(state, c, e);
   betaal(c, kosten);
-  // Nieuwe eenheden verschijnen bij het gebouw met de kortste wachtrij.
-  const gebouwen = c.plaatsingen.filter((p) => p.g === e.gebouw);
-  const tegel = gebouwen[c.training.length % gebouwen.length].t;
+  const tegel = opleidPlek(state, c, e);
   const start = Math.max(state.dag, ...c.training.map((x) => x.klaar));
   c.training.push({ type: typeId, tegel, klaar: start + (e.bouwtijd ?? 6) });
   if (landIdx === state.speler) state.balans.investeren += kostenInGeld(state, kosten) * 0.03;
@@ -820,11 +880,13 @@ function aiHavenBouwen(state, c, kolonist, pers) {
   const havenId = kolonist.gebouw;
   const maritiem = aiMaritiemActief(state, c);
   if (state.dag < (maritiem ? Math.round(M.ai_kolonie_start * 0.75) : M.ai_kolonie_start)) return;
-  if (c.plaatsingen.some((p) => p.g === havenId) || c.bouw.some((b) => b.gebouw === havenId)) return;
+  const zee = eilandhavensAan(state);
+  if (zee ? heeftEilandhaven(state, c, havenId) || c.bouw.some((b) => b.gebouw === havenId)
+    : c.plaatsingen.some((p) => p.g === havenId) || c.bouw.some((b) => b.gebouw === havenId)) return;
   if (c.voorraad[state.pack.rollen.geld] < (pers.reserve ?? 100) * (maritiem ? 2 : 3) || nextRandom(state) >= (maritiem ? 0.3 : 0.15)) return;
   const vrij = geo.onbewoond.filter((i) => state.eigenaar[i] === -2);
   const afstand = (t) => Math.min(...vrij.map((i) => Math.hypot(geo.tegels[i].k - geo.tegels[t].k, geo.tegels[i].r - geo.tegels[t].r)));
-  const kust = state.landTegels[c.idx].filter((t) => geo.tegels[t].terrein === 'kust' && !state.bezet[t])
+  const kust = state.landTegels[c.idx].filter((t) => geo.tegels[t].terrein === 'kust' && !state.bezet[t] && (!zee || bijEilanden(state, t)))
     .map((t) => [t, afstand(t)]).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, 6);
   for (const [t] of kust) {
     if (!vrij.some((i) => eilandBereikbaar(state, c.idx, t, i, kolonist))) continue;

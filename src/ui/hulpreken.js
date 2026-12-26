@@ -91,6 +91,7 @@ export const TEKST = {
   stichtSchip: 'Stuur je kolonistenschip naar onbewoond land',
   stichtTrain: (e) => `Leid een ${e} op`,
   stichtHaven: (waar) => `Bouw een haven ${waar}`,
+  stichtEilandhaven: 'Bouw een haven bij de eilanden',
   stichtWaarom: 'Er ligt nog onbewoond land. Daar kun je een kolonie stichten.',
   stichtVerwacht: 'een kolonie met nieuwe bouwgrond',
   geldStil: (n, icoon) => `Er ligt ${n} ${icoon} stil. Zo gebruik je het:`,
@@ -490,7 +491,7 @@ function stichtStap(s, lijst, uit) {
   const geo = P.geo;
   const type = P.eenheden.find((e) => e.kolonist);
   if (!type || !sim.isOntgrendeld(s, 'leger') || !sim.isOntgrendeld(s, type.id)) return;
-  const vrij = geo.onbewoond.filter((i) => s.eigenaar[i] === -2);
+  const vrij = geo.onbewoond.filter((i) => s.eigenaar[i] === -2 && leger.aanWater(s, i));
   if (!vrij.length || s.kolonies.filter((k) => k.land === s.speler).length >= KOLONIES_GENOEG) return;
   const c = spelerVan(s);
   if (c.training.some((x) => x.type === type.id) || c.bouw.some((b) => b.gebouw === type.gebouw)) return; // er komt al iets aan
@@ -509,17 +510,16 @@ function stichtStap(s, lijst, uit) {
     if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:schip', wat: TEKST.stichtSchip, doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="stuur"]' }, order: () => ({ type: 'beweeg', eenheden: [u.id], tegel: doel }) });
     return;
   }
-  // De haven waar het schip straks verschijnt (zelfde regel als leger.train). Ligt die aan een binnenwater, dan komt een
-  // schip nergens: dan geen voorstel.
-  const havens = c.plaatsingen.filter((p) => p.g === type.gebouw);
-  const haven = havens[c.training.length % Math.max(1, havens.length)];
-  if (haven) {
-    const doel = leger.trainStatus(s, s.speler, type.id).ok ? doelVanaf(haven.t) : -1;
+  // De haven waar het schip straks verschijnt. Ligt daar geen onbewoond land aan, dan komt het nergens: dan een haven
+  // aan het juiste water bouwen (C25), of in een potje van voor C25 geen voorstel.
+  const plek = leger.opleidPlek(s, c, type);
+  if (plek >= 0 && (!leger.eilandhavensAan(s) || leger.bijEilanden(s, plek))) {
+    const doel = leger.trainStatus(s, s.speler, type.id).ok ? doelVanaf(plek) : -1;
     if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:train', wat: TEKST.stichtTrain(type.naam.toLowerCase()), doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="train"]' }, order: () => ({ type: 'train', eenheid: type.id }) });
     return;
   }
   const k = bouwStap(s, lijst, type.gebouw, { ...basis, sleutel: 'sticht:haven' });
-  if (k && doelVanaf(k.doe.tegel) >= 0) uit.push({ ...k, wat: TEKST.stichtHaven(waarTekst(s, k.doe.gebied)) });
+  if (k && doelVanaf(k.doe.tegel) >= 0) uit.push({ ...k, wat: plek >= 0 ? TEKST.stichtEilandhaven : TEKST.stichtHaven(waarTekst(s, k.doe.gebied)) });
 }
 
 // Welke grote kans laat je liggen? null, { soort: 'geld', geld } of { soort: 'productie', deel }.

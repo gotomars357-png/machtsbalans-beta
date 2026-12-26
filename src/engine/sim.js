@@ -12,6 +12,7 @@ import {
 } from './samenleving.js';
 import {
   legerTick, legerOnderhoud, oorlogenVan, train, beweegEenheden, verklaarOorlog, sluitVrede, partij,
+  bijEilanden, isHaven, heeftEilandhaven, eilandhavensAan,
 } from './leger.js';
 import { applyEffect } from './events.js';
 import { regimeTick, regimeEffect, regimeVerwantschap, hervorm } from './regimes.js';
@@ -257,13 +258,15 @@ export function kiesTegel(state, c, gebouwId, gebied = null) {
   const h = gebied == null ? geo.hoofdstad[c.idx] : gebied;
   const centra = gebied == null ? null : gebiedCentra(state, c.idx);
   const nodes = knooppunten(state, c);
+  // C25: de eerste haven hoort aan een water met onbewoond land, anders kan een kolonistenschip nergens heen.
+  const zoekEiland = eilandhavensAan(state) && isHaven(state, gebouwId) && !heeftEilandhaven(state, c, gebouwId, true);
   let best = -1;
   let bestScore = -Infinity;
   for (const t of state.landTegels[c.idx]) {
     if (centra && gebiedVan(state, c.idx, t, centra) !== gebied) continue;
     const st = tegelStatus(state, c.idx, gebouwId, t, nodes);
     if (!st.ok) continue;
-    const score = st.rendement * 100 - (h >= 0 ? tegelAfstand(geo, h, t) * 0.3 : 0);
+    const score = st.rendement * 100 - (h >= 0 ? tegelAfstand(geo, h, t) * 0.3 : 0) + (zoekEiland && bijEilanden(state, t) ? 1e6 : 0);
     if (score > bestScore) { bestScore = score; best = t; }
   }
   return best;

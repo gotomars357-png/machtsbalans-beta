@@ -99,7 +99,7 @@ export function opnieuwInstellingen(state, pack, { rivalen = null } = {}) {
   const inst = state.instellingen ?? {};
   if (inst.uitdaging) return uitdagingInstellingen(pack, inst.uitdaging);
   if (inst.scenario) return scenarioInstellingen(pack, inst.scenario) ?? { ...inst }; // scenario: zelfde opzet opnieuw
-  const uit = { ...inst, seed: (Number(inst.seed) || 1) + 1 };
+  const uit = { ...inst, seed: (Number(inst.seed) || 1) + 1, eilandhavens: true }; // C25: ook na een ouder potje de goede haven
   if (rivalen) uit.rivalen = rivalen;
   return uit;
 }

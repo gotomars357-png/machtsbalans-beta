@@ -281,6 +281,7 @@ function leesInstellingen() {
     groei: true, // C18a: lagere grondstofprijs, wereldmarkt en verkoop van overschot (altijd aan in een nieuw potje)
     meegroeiend: $('#opt-speelstijl').value !== 'vast', // C18c: de wereld bestuurt zich bij naar jouw tempo en stand
     speelstijl: $('#opt-speelstijl').value, // niveau: rustig, meegroeiend, scherp of vast
+    eilandhavens: true, // C25: de eerste haven komt aan het water met onbewoond land, en kolonistenschepen verschijnen daar
     aiPlannen: true, // C21: slimme AI met langetermijnplannen, specialisaties en doorbraken
   };
 }
@@ -787,7 +788,12 @@ function stopBouwModus() {
 function berekenBouwStatus() {
   const s = ui.state;
   const status = new Map();
-  for (const t of s.landTegels[s.speler]) status.set(t, sim.tegelStatus(s, s.speler, ui.bouwModus, t));
+  const haven = leger.isHaven(s, ui.bouwModus);
+  for (const t of s.landTegels[s.speler]) {
+    const st = sim.tegelStatus(s, s.speler, ui.bouwModus, t);
+    if (haven && st.ok) st.zonderEiland = !leger.bijEilanden(s, t); // C25: aan een water zonder onbewoond land kleurt oranje
+    status.set(t, st);
+  }
   ui.kaart.bouwStatus = status;
   const c = speler();
   const g = s.pack.gebouwIndex[ui.bouwModus];
@@ -1242,6 +1248,7 @@ function renderContext() {
     titel = `${g.icoon ?? ''} ${esc(g.naam)}`;
     h += `<div class="zacht" style="font-size:12px">${esc(land.naam)}${b.bouw ? ' · in aanbouw' : eigen ? ` · rendement ${pct(p?.eff ?? 1)}` : ''}</div>`;
     if (g.beschrijving) h += `<p style="font-size:12.5px;color:#b9c6d4;margin:6px 0">${esc(g.beschrijving)}</p>`;
+    if (eigen && leger.isHaven(s, g.id) && !leger.bijEilanden(s, t)) h += '<p class="slecht" style="font-size:12.5px;margin:6px 0">Vanaf deze haven is geen onbewoond land te bereiken.</p>';
     const prod = Object.entries(g.productie || {}).map(([r, v]) => `+${(v * (p?.eff ?? 1)).toFixed(1)} ${res(r)?.naam.toLowerCase()}`).join(', ');
     if (prod) h += `<div style="font-size:12px">${prod} per dag</div>`;
     if (eigen && !b.bouw) h += verbouwBlok(s, t, { esc, kostenTekst, meter, bevestig: ui.sloopBevestig?.tot > performance.now() ? ui.sloopBevestig.t : null });
@@ -1894,7 +1901,7 @@ function toonTip(idx, t, x, y) {
     const c = speler();
     const d = s.eigenaar[t] === s.speler ? sim.afstandTotKnooppunt(s, c, t) : null;
     plaatsTip(`<b>${esc(tegel.terrein)}</b>${d != null ? ` · ${d.toFixed(1)} vakjes van knooppunt` : ''}<br>${st.ok
-      ? `<span class="goed">Bouwen kan.</span> Rendement <b>${pct(st.rendement)}</b>${((pr) => (pr ? `<br><span class="zacht">${pr} per dag</span>` : ''))(Object.entries(s.pack.gebouwIndex[ui.bouwModus]?.productie || {}).map(([r, v]) => `+${(v * st.rendement).toFixed(1)} ${res(r)?.naam.toLowerCase()}`).join(', '))}`
+      ? `<span class="goed">Bouwen kan.</span> Rendement <b>${pct(st.rendement)}</b>${((pr) => (pr ? `<br><span class="zacht">${pr} per dag</span>` : ''))(Object.entries(s.pack.gebouwIndex[ui.bouwModus]?.productie || {}).map(([r, v]) => `+${(v * st.rendement).toFixed(1)} ${res(r)?.naam.toLowerCase()}`).join(', '))}${st.zonderEiland ? '<br><span class="slecht">Vanaf hier is geen onbewoond land te bereiken.</span>' : ''}`
       : `<span class="slecht">${esc(st.reden)}</span>`}`);
     return;
   }

@@ -6,7 +6,8 @@
 // Kan iets nog niet, dan zegt het vel waarom. Kosten en duur komen uit de packgegevens (zoals trainStatus).
 // Op de computer blijft de tip; dit vel verschijnt alleen op aanraakschermen. Leest de toestand alleen.
 
-import { trainStatus, eenheidKosten } from '../engine/leger.js';
+import { trainStatus, eenheidKosten, heeftEilandhaven, eilandhavensAan, bijEilanden } from '../engine/leger.js';
+import { kiesTegel } from '../engine/sim.js';
 import { bouwKaartData } from './evenwicht.js';
 import * as onderpaneel from './onderpaneel.js';
 
@@ -19,6 +20,8 @@ export const TEKST = {
   inOpleiding: (d) => `Er wordt er al een opgeleid: nog ${d} ${d === 1 ? 'dag' : 'dagen'}.`,
   leidOp: 'Leid op',
   geenHaven: 'Bouw eerst een haven aan de kust.',
+  zonderEiland: 'Vanaf je haven is geen onbewoond land te bereiken. Bouw er een aan het water met eilanden.', // C25
+  geenPlek: 'Je hebt geen vrije plek aan het water met eilanden.',
   bouwHaven: (naam) => `Bouw een ${naam.toLowerCase()}`,
   havenInBouw: (naam) => `Je ${naam.toLowerCase()} wordt gebouwd. Daarna kun je een schip opleiden.`,
   sluit: 'Sluiten',
@@ -54,13 +57,20 @@ export function kolonieInfo(s, t) {
   const duur = type.bouwtijd;
   const training = c.training.find((x) => x.type === type.id) ?? null;
   const heeftHaven = c.plaatsingen.some((p) => p.g === type.gebouw);
-  if (heeftHaven || training) {
+  // C25: een haven aan een water zonder onbewoond land helpt niet; dan is er een andere nodig.
+  const leegInBouw = c.bouw.some((b) => b.gebouw === type.gebouw && !bijEilanden(s, b.tegel));
+  const zonderEiland = eilandhavensAan(s) && (heeftHaven || leegInBouw) && !heeftEilandhaven(s, c, type.gebouw);
+  if ((heeftHaven && !zonderEiland) || training) {
     const st = trainStatus(s, s.speler, type.id);
     return { soort: 'opleiden', type, kosten, duur, ok: st.ok && !training, reden: st.ok ? null : legerReden(s, st.reden), training: training ? Math.max(0, training.klaar - s.dag) : null };
   }
-  const havenInBouw = c.bouw.some((b) => b.gebouw === type.gebouw);
-  const data = haven ? bouwKaartData(s, haven.id) : { kan: false, reden: '' };
-  return { soort: 'haven', type, kosten, duur, haven: haven?.id ?? null, havenNaam: haven?.naam ?? type.gebouw, havenInBouw, kan: !!data.kan && !havenInBouw, reden: data.kan ? null : data.reden };
+  const havenInBouw = c.bouw.some((b) => b.gebouw === type.gebouw && (!eilandhavensAan(s) || bijEilanden(s, b.tegel)));
+  let data = haven ? bouwKaartData(s, haven.id) : { kan: false, reden: '' };
+  if (haven && data.kan && eilandhavensAan(s) && !havenInBouw) {
+    const plek = kiesTegel(s, c, haven.id);
+    if (plek < 0 || !bijEilanden(s, plek)) data = { kan: false, reden: TEKST.geenPlek };
+  }
+  return { soort: 'haven', zonderEiland, type, kosten, duur, haven: haven?.id ?? null, havenNaam: haven?.naam ?? type.gebouw, havenInBouw, kan: !!data.kan && !havenInBouw, reden: data.kan ? null : data.reden };
 }
 
 // api: { ui, esc, kostenTekst(kosten), stuurSchip(id, t), leidOp(typeId), bouwHaven(gebouwId) }
@@ -96,7 +106,7 @@ export function maakKolonievel(api) {
         if (!i.ok && i.reden) h += `<p class="slecht kv-reden">${esc(i.reden)}</p>`;
       }
     } else if (i.soort === 'haven') {
-      h += `<p>${esc(TEKST.geenHaven)}</p>${kosten}`;
+      h += `<p>${esc(i.zonderEiland ? TEKST.zonderEiland : TEKST.geenHaven)}</p>${kosten}`;
       if (i.havenInBouw) h += `<p class="goed">${esc(TEKST.havenInBouw(i.havenNaam))}</p>`;
       else {
         h += `<button type="button" class="knop primair kv-hoofd" data-kv="haven" data-id="${esc(i.haven)}" ${i.kan ? '' : 'disabled'}>${esc(TEKST.bouwHaven(i.havenNaam))}</button>`;
