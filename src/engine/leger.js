@@ -160,9 +160,28 @@ function kanWaterBereiken(geo, van, naar) {
 
 // C25: niet elk water heeft onbewoond land. In Koude Front liggen alle eilanden in de binnenzee en is de buitenzee leeg.
 // Per water (vast per geo): ligt er onbewoond land aan? Een wereld zonder onbewoond land kent dit verschil niet.
+// C26: met `vrijeEilanden` telt alleen land dat nu nog vrij is, want de eilanden aan jouw water kunnen op zijn.
 const ZEE = new WeakMap();
+const VRIJE_ZEE = new WeakMap(); // per toestand, geldig zolang de grenzen gelijk blijven
+function vrijWater(state) {
+  const oud = VRIJE_ZEE.get(state);
+  if (oud && oud.versie === state.grensVersie) return oud.zee;
+  const geo = state.pack.geo;
+  const comp = waterComp(geo);
+  const zee = new Uint8Array(comp.length + 1);
+  for (let i = 0; i < geo.onbewoond.length; i++) {
+    if (state.eigenaar[geo.onbewoond[i]] !== -2) continue;
+    const b = buurTegels(geo, geo.onbewoond[i]);
+    for (let j = 0; j < b.length; j++) zee[comp[b[j][0]]] = 1;
+  }
+  zee[0] = 0; // 0 = geen water
+  VRIJE_ZEE.set(state, { versie: state.grensVersie, zee });
+  return zee;
+}
+
 function eilandWater(state) {
   const geo = state.pack.geo;
+  if (vrijeEilandenAan(state) && geo.onbewoond.length) return vrijWater(state);
   let zee = ZEE.get(geo);
   if (zee) return zee;
   const comp = waterComp(geo);
@@ -193,6 +212,22 @@ export function aanWater(state, t) {
   return buurTegels(state.pack.geo, t).some(([n]) => state.eigenaar[n] === -1);
 }
 
+// Is er nog onbewoond land waar een schip kan aanleggen? Zo niet, dan heeft waarschuwen voor een verkeerd water geen zin.
+export function eilandenOver(state) {
+  return state.pack.geo.onbewoond.some((i) => state.eigenaar[i] === -2 && aanWater(state, i));
+}
+
+// Komt een schip vanaf vakje `van` (haven of schip) bij het onbewoonde vakje `doel`, en ligt het daar dan naast vrij
+// land? Volgt beweegEenheden: per water telt het dichtstbijzijnde vakje water bij het doel. Zoekt geen route, dus snel.
+export function komtBijEiland(state, van, doel) {
+  const geo = state.pack.geo;
+  const kandidaten = waterKandidaten(state, doel);
+  for (let i = 0; i < kandidaten.length && i < 6; i++) {
+    if (kanWaterBereiken(geo, van, kandidaten[i].i)) return buurTegels(geo, kandidaten[i].i).some(([n]) => state.eigenaar[n] === -2);
+  }
+  return false;
+}
+
 // Leidt dit gebouw kolonistenschepen op?
 export function isHaven(state, gebouwId) {
   return state.pack.eenheden.some((e) => e.vaart && e.kolonist && e.gebouw === gebouwId);
@@ -200,6 +235,8 @@ export function isHaven(state, gebouwId) {
 
 // De regels van C25 gelden alleen in potjes die ermee begonnen zijn: een opslag speelt zijn orders opnieuw af.
 export function eilandhavensAan(state) { return state.instellingen?.eilandhavens === true; }
+// C26: idem, voor potjes die met deze regel begonnen zijn (altijd samen met eilandhavens).
+export function vrijeEilandenAan(state) { return state.instellingen?.vrijeEilanden === true && eilandhavensAan(state); }
 
 export function heeftEilandhaven(state, c, gebouwId, metBouw = false) {
   return c.plaatsingen.some((p) => p.g === gebouwId && bijEilanden(state, p.t))
@@ -208,13 +245,22 @@ export function heeftEilandhaven(state, c, gebouwId, metBouw = false) {
 
 // Waar verschijnt een nieuwe eenheid? Een kolonistenschip bij een haven aan een water met
 // onbewoond land, als je die hebt; verder bij toerbeurt. -1 = nergens.
-export function opleidPlek(state, c, e) {
+// C26: met `doel` (een onbewoond vakje) bij een haven vanwaar het schip daar ook echt komt.
+export function opleidPlek(state, c, e, doel = -1) {
   let gebouwen = c.plaatsingen.filter((p) => p.g === e.gebouw);
   if (e.vaart && e.kolonist && eilandhavensAan(state)) {
     const zee = gebouwen.filter((p) => bijEilanden(state, p.t));
     if (zee.length) gebouwen = zee;
+    if (vrijeEilandenAan(state) && Number.isInteger(doel) && state.eigenaar[doel] === -2) {
+      const daar = gebouwen.filter((p) => komtBijEiland(state, p.t, doel));
+      if (daar.length) gebouwen = daar;
+    }
   }
-  return gebouwen.length ? gebouwen[c.training.length % gebouwen.length].t : -1;
+  // C26: schepen, schepen in opleiding en kolonies samen lopen steeds op, zo komen al je havens aan de beurt.
+  const beurt = e.kolonist && vrijeEilandenAan(state)
+    ? c.training.length + state.eenheden.filter((u) => u.land === c.idx && u.type === e.id).length + state.kolonies.filter((k) => k.land === c.idx).length
+    : c.training.length;
+  return gebouwen.length ? gebouwen[beurt % gebouwen.length].t : -1;
 }
 
 // Herbruikbare A*-buffers (geen allocaties per zoekPad-aanroep, groeien zo nodig automatisch).
@@ -393,6 +439,13 @@ export function beweegEenheden(state, landIdx, ids, naar) {
 
 // ---------- trainen ----------
 
+function geenEilandReden(state, c, gebouwId) {
+  if (!eilandenOver(state)) return 'Al het onbewoonde land is verdeeld.';
+  if (heeftEilandhaven(state, c, gebouwId, true)) return 'Je haven aan het water met eilanden is nog in aanbouw.';
+  const kust = state.landTegels[c.idx].some((t) => state.pack.geo.tegels[t].terrein === 'kust' && !state.bezet[t] && bijEilanden(state, t));
+  return `Vanaf je haven is geen onbewoond land te bereiken.${kust ? ' Bouw er een aan het water met eilanden.' : ''}`;
+}
+
 export function trainStatus(state, landIdx, typeId) {
   const c = state.landen[landIdx];
   const e = eenheidType(state, typeId);
@@ -401,7 +454,7 @@ export function trainStatus(state, landIdx, typeId) {
   if (!isOntgrendeld(state, e.id)) return { ok: false, reden: 'Nog niet beschikbaar in deze fase.' };
   if (!c.plaatsingen.some((p) => p.g === e.gebouw)) return { ok: false, reden: `Vraagt een ${state.pack.gebouwIndex[e.gebouw]?.naam.toLowerCase() ?? e.gebouw}.` };
   if (e.kolonist && e.vaart && eilandhavensAan(state) && !heeftEilandhaven(state, c, e.gebouw)) {
-    return { ok: false, reden: state.pack.geo.onbewoond.some((i) => state.eigenaar[i] === -2) ? 'Vanaf je haven is geen onbewoond land te bereiken. Bouw er een aan het water met eilanden.' : 'Al het onbewoonde land is verdeeld.' };
+    return { ok: false, reden: geenEilandReden(state, c, e.gebouw) };
   }
   const aantal = state.eenheden.filter((u) => u.land === landIdx).length + c.training.length;
   if (aantal >= state.pack.model.max_eenheden) return { ok: false, reden: `Maximaal ${state.pack.model.max_eenheden} eenheden per land.` };
@@ -417,14 +470,14 @@ export function eenheidKosten(state, c, e) {
   return uit;
 }
 
-export function train(state, landIdx, typeId) {
+export function train(state, landIdx, typeId, doel = -1) {
   const st = trainStatus(state, landIdx, typeId);
   if (!st.ok) return st;
   const c = state.landen[landIdx];
   const e = eenheidType(state, typeId);
   const kosten = eenheidKosten(state, c, e);
   betaal(c, kosten);
-  const tegel = opleidPlek(state, c, e);
+  const tegel = opleidPlek(state, c, e, doel);
   const start = Math.max(state.dag, ...c.training.map((x) => x.klaar));
   c.training.push({ type: typeId, tegel, klaar: start + (e.bouwtijd ?? 6) });
   if (landIdx === state.speler) state.balans.investeren += kostenInGeld(state, kosten) * 0.03;
@@ -905,14 +958,17 @@ function aiKolonisatie(state, c, alle, pers) {
     // Dichtstbijzijnd onbewoond land dat het schip kan bereiken.
     const geo = state.pack.geo;
     const hier = geo.tegels[u.t];
-    const doelen = geo.onbewoond.filter((i) => state.eigenaar[i] === -2)
+    const vrije = vrijeEilandenAan(state); // C26: alleen land waar dit schip komt
+    const doelen = geo.onbewoond.filter((i) => state.eigenaar[i] === -2 && (!vrije || komtBijEiland(state, u.t, i)))
       .sort((a, b) => Math.hypot(geo.tegels[a].k - hier.k, geo.tegels[a].r - hier.r) - Math.hypot(geo.tegels[b].k - hier.k, geo.tegels[b].r - hier.r) || a - b);
     for (const d of doelen.slice(0, 4)) {
       if (beweegEenheden(state, c.idx, [u.id], d).ok) break;
     }
   }
   const maritiem = aiMaritiemActief(state, c);
-  if (!schepen.length && !c.training.some((x) => x.type === kolonist.id) && c.voorraad[state.pack.rollen.geld] > (pers.reserve ?? 100) * (maritiem ? 1.5 : 2) && nextRandom(state) < (maritiem ? 0.14 : 0.06)) {
+  // C26: een schip dat nergens meer heen kan, houdt een nieuw schip aan het andere water niet tegen.
+  const varend = vrijeEilandenAan(state) ? schepen.filter((u) => u.pad.length || bijEilanden(state, u.t)) : schepen;
+  if (!varend.length && !c.training.some((x) => x.type === kolonist.id) && c.voorraad[state.pack.rollen.geld] > (pers.reserve ?? 100) * (maritiem ? 1.5 : 2) && nextRandom(state) < (maritiem ? 0.14 : 0.06)) {
     if (trainStatus(state, c.idx, kolonist.id).ok) train(state, c.idx, kolonist.id);
   }
 }

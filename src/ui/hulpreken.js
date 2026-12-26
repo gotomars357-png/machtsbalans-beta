@@ -14,6 +14,7 @@
 
 import * as sim from '../engine/sim.js';
 import * as leger from '../engine/leger.js';
+import { gebiedVan } from '../engine/gebieden.js';
 import { overnameStatus } from '../engine/media.js';
 import { campagneStatus } from '../engine/samenleving.js';
 import { achterstand } from '../engine/bijsturing.js';
@@ -498,7 +499,7 @@ function stichtStap(s, lijst, uit) {
   const doelVanaf = (van) => {
     const h = geo.tegels[van];
     const d = (i) => Math.hypot(geo.tegels[i].k - h.k, geo.tegels[i].r - h.r);
-    return vrij.slice().sort((a, b) => d(a) - d(b) || a - b).slice(0, 4).find((i) => leger.eilandBereikbaar(s, s.speler, van, i, type)) ?? -1;
+    return vrij.filter((i) => leger.komtBijEiland(s, van, i)).sort((a, b) => d(a) - d(b) || a - b).slice(0, 4).find((i) => leger.eilandBereikbaar(s, s.speler, van, i, type)) ?? -1;
   };
   const basis = { soort: 'stichten', icoon: '🚩', waarom: TEKST.stichtWaarom, verwacht: TEKST.stichtVerwacht };
   const schepen = s.eenheden.filter((u) => u.land === s.speler && u.type === type.id);
@@ -508,17 +509,23 @@ function stichtStap(s, lijst, uit) {
     let u = null; let doel = -1;
     for (let i = 0; i < schepen.length && doel < 0; i++) { u = schepen[i]; doel = doelVanaf(u.t); }
     if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:schip', wat: TEKST.stichtSchip, doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="stuur"]' }, order: () => ({ type: 'beweeg', eenheden: [u.id], tegel: doel }) });
-    return;
+    // C26: komt geen enkel schip meer ergens, dan verder met een haven of schip aan het andere water.
+    if (doel >= 0 || !leger.vrijeEilandenAan(s)) return;
   }
   // De haven waar het schip straks verschijnt. Ligt daar geen onbewoond land aan, dan komt het nergens: dan een haven
   // aan het juiste water bouwen (C25), of in een potje van voor C25 geen voorstel.
   const plek = leger.opleidPlek(s, c, type);
   if (plek >= 0 && (!leger.eilandhavensAan(s) || leger.bijEilanden(s, plek))) {
     const doel = leger.trainStatus(s, s.speler, type.id).ok ? doelVanaf(plek) : -1;
-    if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:train', wat: TEKST.stichtTrain(type.naam.toLowerCase()), doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="train"]' }, order: () => ({ type: 'train', eenheid: type.id }) });
+    if (doel >= 0) uit.push({ ...basis, sleutel: 'sticht:train', wat: TEKST.stichtTrain(type.naam.toLowerCase()), doe: { type: 'kolonie', tegel: doel, knop: '[data-kv="train"]' }, order: () => ({ type: 'train', eenheid: type.id, tegel: doel }) });
     return;
   }
-  const k = bouwStap(s, lijst, type.gebouw, { ...basis, sleutel: 'sticht:haven' });
+  let k = bouwStap(s, lijst, type.gebouw, { ...basis, sleutel: 'sticht:haven' });
+  // C26: over je hele land gezocht, want bij een kolonie kan de beste kust aan een water liggen waar niets meer vrij is.
+  if (k && leger.vrijeEilandenAan(s)) {
+    const tegel = sim.kiesTegel(s, c, type.gebouw);
+    k = { ...k, doe: { ...k.doe, tegel, gebied: gebiedVan(s, s.speler, tegel) }, order: () => ({ type: 'bouw', gebouw: type.gebouw, tegel }) };
+  }
   if (k && doelVanaf(k.doe.tegel) >= 0) uit.push({ ...k, wat: plek >= 0 ? TEKST.stichtEilandhaven : TEKST.stichtHaven(waarTekst(s, k.doe.gebied)) });
 }
 

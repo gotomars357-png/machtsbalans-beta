@@ -36,6 +36,7 @@ export function uitdagingInstellingen(pack, sleutel) {
     onboarding: true,
     tutorial: false,
     eilandhavens: true, // C25
+    vrijeEilanden: true, // C26
     systemen: { events: true, schokken: true, escalatie: true, brandhaarden: true },
     uitdaging: sleutel,
   };

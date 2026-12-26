@@ -156,6 +156,7 @@ export function scenarioInstellingen(pack, id) {
     tutorial: false,
     groei: true,
     eilandhavens: true, // C25
+    vrijeEilanden: true, // C26
     meegroeiend: false,
     speelstijl: 'vast',
     systemen: { events: true, schokken: true, escalatie: true, contracten: true, brandhaarden: true, verbouw: true },

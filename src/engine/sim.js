@@ -12,7 +12,7 @@ import {
 } from './samenleving.js';
 import {
   legerTick, legerOnderhoud, oorlogenVan, train, beweegEenheden, verklaarOorlog, sluitVrede, partij,
-  bijEilanden, isHaven, heeftEilandhaven, eilandhavensAan,
+  bijEilanden, komtBijEiland, isHaven, heeftEilandhaven, eilandhavensAan,
 } from './leger.js';
 import { applyEffect } from './events.js';
 import { regimeTick, regimeEffect, regimeVerwantschap, hervorm } from './regimes.js';
@@ -253,7 +253,8 @@ export function tegelStatus(state, landIdx, gebouwId, t, nodes) {
 
 // C17c: met `gebied` (een centrumtegel uit gebieden.js) alleen tegels van dat gebied, en de afstand tot dat centrum in
 // plaats van tot de hoofdstad. Zonder gebied precies zoals vroeger.
-export function kiesTegel(state, c, gebouwId, gebied = null) {
+// C26: met `eiland` (een onbewoond vakje) een haven vanwaar een schip daar komt, als die plek er is.
+export function kiesTegel(state, c, gebouwId, gebied = null, eiland = -1) {
   const geo = state.pack.geo;
   const h = gebied == null ? geo.hoofdstad[c.idx] : gebied;
   const centra = gebied == null ? null : gebiedCentra(state, c.idx);
@@ -266,7 +267,8 @@ export function kiesTegel(state, c, gebouwId, gebied = null) {
     if (centra && gebiedVan(state, c.idx, t, centra) !== gebied) continue;
     const st = tegelStatus(state, c.idx, gebouwId, t, nodes);
     if (!st.ok) continue;
-    const score = st.rendement * 100 - (h >= 0 ? tegelAfstand(geo, h, t) * 0.3 : 0) + (zoekEiland && bijEilanden(state, t) ? 1e6 : 0);
+    const goed = eiland >= 0 ? komtBijEiland(state, t, eiland) : zoekEiland && bijEilanden(state, t);
+    const score = st.rendement * 100 - (h >= 0 ? tegelAfstand(geo, h, t) * 0.3 : 0) + (goed ? 1e6 : 0) - (eiland >= 0 ? tegelAfstand(geo, eiland, t) * 0.5 : 0);
     if (score > bestScore) { bestScore = score; best = t; }
   }
   return best;
@@ -796,7 +798,7 @@ export function applyOrder(state, o) {
     case 'contract': return voerContractUit(state, s, o);
     case 'verdrag': return voerVerdragUit(state, s, o);
     case 'brandhaard': return voerBrandhaardActieUit(state, s, o.id, o.actie);
-    case 'train': return train(state, s, o.eenheid);
+    case 'train': return train(state, s, o.eenheid, o.tegel);
     case 'beweeg': return beweegEenheden(state, s, o.eenheden, o.tegel);
     case 'vrede': {
       const i = state.oorlogen.findIndex((x) => [x.a, x.b].includes(o.met) && [x.a, x.b].includes(partij(state, state.landen[s])));

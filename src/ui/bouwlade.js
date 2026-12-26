@@ -11,7 +11,7 @@
 import * as sim from '../engine/sim.js';
 import { bouwKaartData, oplossers, ergste, toestand, effectVan, getal, teken, actieveVerbouw, AANBEVOLEN_MAX } from './evenwicht.js';
 import { meldBouwlade } from './ordersignaal.js';
-import { bijEilanden, isHaven, eilandhavensAan } from '../engine/leger.js';
+import { bijEilanden, isHaven, eilandhavensAan, eilandenOver, komtBijEiland } from '../engine/leger.js';
 import * as onderpaneel from './onderpaneel.js';
 import { gebiedVan, gebiedCentra } from '../engine/gebieden.js'; // C17c: bouwen in het gebied dat je bekijkt
 import { gebiedNaam, isKolonie, TEKST as GEBIED_TEKST } from './gebieden.js';
@@ -43,6 +43,7 @@ export const TEKST = {
   grond: 'minder geschikte grond',
   goedeGrond: 'goede grond',
   bijEilanden: 'bij de eilanden',
+  anderWater: 'niet bij het gekozen eiland',
   zonderEiland: 'geen eilanden bereikbaar', // C25
   bouwenIn: 'Bouwen in:',                            // C17c
   geenPlekIn: (naam) => `Geen plek meer in ${naam}`,
@@ -137,10 +138,18 @@ export function zoalsThuisKaartHtml(s, centrum) {
     + `<span class="bl-regel">Dezelfde verhouding als thuis in ${String(gebiedNaam(s, centrum)).replace(/[&<>"]/g, '')}</span></button>`;
 }
 
+// C26: het gekozen eiland telt zolang het vrij is en er nog geen haven in aanbouw is die het bereikt (anders -1).
+// De plaatsbalk en de kleuren op de kaart (main.js) gebruiken allebei deze regel.
+export function gekozenEiland(s, eiland) {
+  if (!(eiland >= 0) || s.eigenaar[eiland] !== -2) return -1;
+  return s.landen[s.speler].bouw.some((b) => isHaven(s, b.gebouw) && komtBijEiland(s, b.tegel, eiland)) ? -1 : eiland;
+}
+
 // Wat de plaatsbalk over een vakje zegt: { ok, niveau: 'groen'|'oranje'|'rood', zin, rendement, effect }.
 // Rood: de reden van de engine (tegelStatus of bouwKaartData). Oranje: het rendement en waarom. Het effect van het
 // vakje ("± +10,8 ⚡/d") staat alleen hier.
-export function plaatsStatus(s, gebouwId, tegel) {
+// C26: `eiland` is het onbewoonde vakje waarvoor je deze haven bouwt (-1 = geen).
+export function plaatsStatus(s, gebouwId, tegel, eiland = -1) {
   const g = s.pack.gebouwIndex[gebouwId];
   if (!g) return { ok: false, niveau: 'rood', zin: 'Onbekend gebouw', rendement: 0, effect: '' };
   const d = bouwKaartData(s, gebouwId);
@@ -157,11 +166,14 @@ export function plaatsStatus(s, gebouwId, tegel) {
   else if (rend < bonus - 1e-9) waarom = TEKST.ver;
   else if (bonus > 1) waarom = TEKST.goedeGrond;
   const haven = isHaven(s, gebouwId);
-  const leeg = haven && !bijEilanden(s, tegel);
+  const over = haven && eilandenOver(s); // is al het land verdeeld, dan doet het water er niet meer toe
+  const leeg = over && !bijEilanden(s, tegel);
   // Waarom juist hier? Alleen als je land ook kust zonder eilanden heeft.
-  const eiland = haven && !leeg && eilandhavensAan(s) && s.landTegels[s.speler].some((t) => s.pack.geo.tegels[t].terrein === 'kust' && !bijEilanden(s, t));
-  const niveau = leeg || rend < ORANJE_RENDEMENT ? 'oranje' : 'groen';
-  const zin = [leeg ? TEKST.zonderEiland : eiland ? TEKST.bijEilanden : '', p === 100 && !waarom ? TEKST.vol : TEKST.rendement(p, waarom), effect].filter(Boolean).join(' · ');
+  const bijzonder = over && !leeg && eilandhavensAan(s) && s.landTegels[s.speler].some((t) => s.pack.geo.tegels[t].terrein === 'kust' && !bijEilanden(s, t));
+  const doel = haven ? gekozenEiland(s, eiland) : -1;
+  const mis = over && !leeg && doel >= 0 && !komtBijEiland(s, tegel, doel);
+  const niveau = leeg || mis || rend < ORANJE_RENDEMENT ? 'oranje' : 'groen';
+  const zin = [leeg ? TEKST.zonderEiland : mis ? TEKST.anderWater : bijzonder ? TEKST.bijEilanden : '', p === 100 && !waarom ? TEKST.vol : TEKST.rendement(p, waarom), effect].filter(Boolean).join(' · ');
   return { ok: true, niveau, zin, rendement: rend, effect };
 }
 
@@ -214,8 +226,9 @@ export function maakBesturing(api) {
     if (s.replay) return false;
     if (b.stand === 'dicht') op.open('lade', doorAnderGesloten);
     b.keuze = opties.gebied ?? null;
+    b.eiland = opties.eiland ?? -1; // C26: het eiland waarvoor je deze haven bouwt
     b.bezig = true;
-    if (api.bouwModus?.() !== id) api.startBouwModus(id); // main.js roept daarna plaatsGestart aan
+    if (api.bouwModus?.() !== id) api.startBouwModus(id, b.eiland); // main.js roept daarna plaatsGestart aan
     b.bezig = false;
     if (b.stand !== 'plaats') b.plaatsGestart(id);
     stuur('kies');
@@ -234,6 +247,16 @@ export function maakBesturing(api) {
     b.gebied = b.keuze ?? bekeken();
     b.keuze = null;
     zetOnder();
+    // C26: voor een aangetikt eiland de beste plek in je hele land vanwaar een schip er komt; het gebied gaat mee.
+    if (!b.bezig) b.eiland = -1; // niet via kies gestart: geen gekozen eiland
+    const eiland = b.eiland ?? -1;
+    if (eiland >= 0) {
+      const plek = sim.kiesTegel(s, spelerVan(s), id, null, eiland);
+      const g = plek >= 0 && b.gebied != null ? gebiedVan(s, s.speler, plek) : -1;
+      if (g >= 0 && g !== b.gebied) { b.gebied = g; meldGebied(g); }
+      b.naarPlek(plek, true);
+      return;
+    }
     b.naarPlek(startPlek(s, id, b.gebied), true);
   };
 
@@ -257,7 +280,7 @@ export function maakBesturing(api) {
     const s = api.state?.();
     const k = api.kaart?.();
     b.tegel = t;
-    b.status = s ? plaatsStatus(s, b.gebouw, t) : null;
+    b.status = s ? plaatsStatus(s, b.gebouw, t, b.eiland) : null;
     if (k) {
       k.zetKandidaat?.(t);
       const tg = s?.pack.geo.tegels[t];
@@ -311,6 +334,7 @@ export function maakBesturing(api) {
   b.plaatsGestopt = () => {
     if (b.stand !== 'plaats' || b.sluiten) return;
     b.stand = 'half';
+    b.eiland = -1;
     b.tegel = -1;
     b.status = null;
     herteken();
@@ -427,7 +451,7 @@ export function maakBouwlade(api) {
     let html;
     if (stand === 'plaats') {
       const g = s.pack.gebouwIndex[b.gebouw];
-      const st = (b.status = plaatsStatus(s, b.gebouw, b.tegel)); // elke keer opnieuw: voorraden en projecten veranderen
+      const st = (b.status = plaatsStatus(s, b.gebouw, b.tegel, b.eiland)); // elke keer opnieuw: voorraden en projecten veranderen
       if (b.tegel < 0 && b.gebied != null && st.zin === TEKST.kiesVakje && gebiedCentra(s, s.speler).length > 1) st.zin = TEKST.geenPlekIn(gebiedNaam(s, b.gebied)); // C17c
       const kosten = g ? Object.entries(sim.bouwKosten(s, s.landen[s.speler], g.id)).map(([r, v]) => `${v}${esc(s.pack.resIndex[r]?.icoon ?? r)}`).join(' ') : '';
       html = `<div class="pb-balk"><button type="button" class="pb-nee" data-lade="annuleer" aria-label="Stop met plaatsen">✗</button>`

@@ -30,7 +30,7 @@ import { startRegie, onderwerpVan, leestijd, PRIO } from './regie.js'; // C24: �
 import { maakEvenwicht, actieveVerbouw, toestand as evenwichtToestand } from './evenwicht.js';
 import { maakBouwfeedback, bouwKaartGegevens, naBouwenStukken } from './bouwfeedback.js'; // C16c: kaartgegevens uit evenwicht.bouwKaartData (c16a)
 import { meldOrder, meldBouwlade, zetBron as zetOrderBron } from './ordersignaal.js'; // C16b: 'order', 'bouwfeedback' en 'bouwlade' op window
-import { maakBouwlade } from './bouwlade.js'; // C16b: bouwlade en plaatsbalk op de telefoon
+import { maakBouwlade, gekozenEiland } from './bouwlade.js'; // C16b: bouwlade en plaatsbalk op de telefoon
 import { maakBewaren, STIL_ELKE_DAGEN } from './bewaren.js'; // C17a: stil bewaren en hervatten op pauze
 import { maakGebieden } from './gebieden.js'; // C17c: gebiedenknop, bouwen in het bekeken gebied, Bouw zoals thuis
 import { maakWijzer } from './wijzer.js'; // C17b: af en toe een aanwijzing met "Ga erheen"
@@ -89,7 +89,7 @@ const evenwicht = maakEvenwicht({ ui }); // C16a: evenwichtsbalk en oplosser-kaa
 zetOrderBron(() => ui.state); // C16b: het ordersignaal leest de spelstand voor 'bouwfeedback'
 const bewaren = maakBewaren({ ui, sim, laadSpel: (o, opt) => laadSpel(o, opt), zetTempo: (t) => zetTempo(t), zetTab: (t) => zetTab(t), toast: (...a) => toast(...a), naarStart: () => naarStart() }); // C17a
 const inladen = maakLaadBeheer(); // C23: laadgeneratie (tegen dubbelklik-races) en rustige laadovergang
-const bouwlade = maakBouwlade({ ui, geef: (o) => geef(o), startBouwModus: (id) => startBouwModus(id), stopBouwModus: () => stopBouwModus(), gebied: () => gebieden?.huidig() ?? null, openGebieden: (el) => gebieden?.wissel(el) }); // C16b: telefoon
+const bouwlade = maakBouwlade({ ui, geef: (o) => geef(o), startBouwModus: (id, eiland) => startBouwModus(id, eiland), stopBouwModus: () => stopBouwModus(), gebied: () => gebieden?.huidig() ?? null, openGebieden: (el) => gebieden?.wissel(el) }); // C16b: telefoon
 const gebieden = maakGebieden({ ui, bouwlade, geef: (o) => geef(o), toast: (...a) => toast(...a) }); // C17c
 // C21a: legerbalk (selectie sturen met tikken) en het vel "Onbewoond land" (kolonie stichten met tikken).
 const legerbalk = maakLegerbalk({
@@ -103,8 +103,8 @@ const legerbalk = maakLegerbalk({
 const kolonievel = maakKolonievel({
   ui, esc, kostenTekst: (k) => kostenTekst(k),
   stuurSchip: (id, t) => { ui.selectie.clear(); ui.selectie.add(id); stuurEenheden(t); ui.dirty = true; },
-  leidOp: (id) => geef({ type: 'train', eenheid: id }),
-  bouwHaven: (id) => { if (opLade()) bouwlade.kies(id); else startBouwModus(id); },
+  leidOp: (id, t) => geef({ type: 'train', eenheid: id, tegel: t }),
+  bouwHaven: (id, t) => { if (opLade()) bouwlade.kies(id, { eiland: t }); else startBouwModus(id, t); },
 });
 
 // ---------- startscherm (C21a deel A: de eerste vijf minuten) ----------
@@ -282,6 +282,7 @@ function leesInstellingen() {
     meegroeiend: $('#opt-speelstijl').value !== 'vast', // C18c: de wereld bestuurt zich bij naar jouw tempo en stand
     speelstijl: $('#opt-speelstijl').value, // niveau: rustig, meegroeiend, scherp of vast
     eilandhavens: true, // C25: de eerste haven komt aan het water met onbewoond land, en kolonistenschepen verschijnen daar
+    vrijeEilanden: true, // C26: alleen water met land dat nu nog vrij is telt, en een schip komt bij het eiland dat je kiest
     aiPlannen: true, // C21: slimme AI met langetermijnplannen, specialisaties en doorbraken
   };
 }
@@ -756,8 +757,9 @@ function stuurEenheden(t) {
 // C16b: op de telefoon loopt bouwen via de lade (src/ui/bouwlade.js); de kaart blijft dan vast in beeld.
 function opLade() { return !!bouwlade && TELEFOON.matches; }
 
-function startBouwModus(id) {
+function startBouwModus(id, eiland = -1) {
   if (ui.state.replay) return;
+  ui.bouwEiland = eiland; // C26: het onbewoonde vakje waarvoor je een haven bouwt
   ui.bouwModus = id;
   ui.kaart.bouwModus = id;
   sluitContext(); // het contextpaneel zou anders de kaart (en het bouwdoel) bedekken
@@ -789,9 +791,11 @@ function berekenBouwStatus() {
   const s = ui.state;
   const status = new Map();
   const haven = leger.isHaven(s, ui.bouwModus);
+  // C26: voor een aangetikt eiland telt alleen kust vanwaar een schip er komt, tot daar een haven in aanbouw is.
+  const eiland = haven ? gekozenEiland(s, ui.bouwEiland ?? -1) : -1;
   for (const t of s.landTegels[s.speler]) {
     const st = sim.tegelStatus(s, s.speler, ui.bouwModus, t);
-    if (haven && st.ok) st.zonderEiland = !leger.bijEilanden(s, t); // C25: aan een water zonder onbewoond land kleurt oranje
+    if (haven && st.ok) st.zonderEiland = eiland >= 0 ? !leger.komtBijEiland(s, t, eiland) : leger.eilandenOver(s) && !leger.bijEilanden(s, t); // C25: aan een water zonder onbewoond land kleurt oranje
     status.set(t, st);
   }
   ui.kaart.bouwStatus = status;
@@ -1248,7 +1252,7 @@ function renderContext() {
     titel = `${g.icoon ?? ''} ${esc(g.naam)}`;
     h += `<div class="zacht" style="font-size:12px">${esc(land.naam)}${b.bouw ? ' · in aanbouw' : eigen ? ` · rendement ${pct(p?.eff ?? 1)}` : ''}</div>`;
     if (g.beschrijving) h += `<p style="font-size:12.5px;color:#b9c6d4;margin:6px 0">${esc(g.beschrijving)}</p>`;
-    if (eigen && leger.isHaven(s, g.id) && !leger.bijEilanden(s, t)) h += '<p class="slecht" style="font-size:12.5px;margin:6px 0">Vanaf deze haven is geen onbewoond land te bereiken.</p>';
+    if (eigen && leger.isHaven(s, g.id) && leger.eilandenOver(s) && !leger.bijEilanden(s, t)) h += '<p class="slecht" style="font-size:12.5px;margin:6px 0">Vanaf deze haven is geen onbewoond land te bereiken.</p>';
     const prod = Object.entries(g.productie || {}).map(([r, v]) => `+${(v * (p?.eff ?? 1)).toFixed(1)} ${res(r)?.naam.toLowerCase()}`).join(', ');
     if (prod) h += `<div style="font-size:12px">${prod} per dag</div>`;
     if (eigen && !b.bouw) h += verbouwBlok(s, t, { esc, kostenTekst, meter, bevestig: ui.sloopBevestig?.tot > performance.now() ? ui.sloopBevestig.t : null });
@@ -1901,7 +1905,7 @@ function toonTip(idx, t, x, y) {
     const c = speler();
     const d = s.eigenaar[t] === s.speler ? sim.afstandTotKnooppunt(s, c, t) : null;
     plaatsTip(`<b>${esc(tegel.terrein)}</b>${d != null ? ` · ${d.toFixed(1)} vakjes van knooppunt` : ''}<br>${st.ok
-      ? `<span class="goed">Bouwen kan.</span> Rendement <b>${pct(st.rendement)}</b>${((pr) => (pr ? `<br><span class="zacht">${pr} per dag</span>` : ''))(Object.entries(s.pack.gebouwIndex[ui.bouwModus]?.productie || {}).map(([r, v]) => `+${(v * st.rendement).toFixed(1)} ${res(r)?.naam.toLowerCase()}`).join(', '))}${st.zonderEiland ? '<br><span class="slecht">Vanaf hier is geen onbewoond land te bereiken.</span>' : ''}`
+      ? `<span class="goed">Bouwen kan.</span> Rendement <b>${pct(st.rendement)}</b>${((pr) => (pr ? `<br><span class="zacht">${pr} per dag</span>` : ''))(Object.entries(s.pack.gebouwIndex[ui.bouwModus]?.productie || {}).map(([r, v]) => `+${(v * st.rendement).toFixed(1)} ${res(r)?.naam.toLowerCase()}`).join(', '))}${st.zonderEiland ? `<br><span class="slecht">${leger.bijEilanden(s, t) ? 'Vanaf hier kom je niet bij het gekozen eiland.' : 'Vanaf hier is geen onbewoond land te bereiken.'}</span>` : ''}`
       : `<span class="slecht">${esc(st.reden)}</span>`}`);
     return;
   }
